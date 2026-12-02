@@ -2,6 +2,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import * as V from './crypto.js';
 import * as LF from './leads.js';
 import * as X from './extras.js';
+import * as MOD from './modules/index.js';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -225,6 +226,7 @@ function lock() {
   S.dk = null;
   Object.assign(S, { clients: [], projects: [], services: [], payments: [], expenses: [], links: [], log: [], settings: null });
   LF.reset();
+  MOD.reset();
   closeModal();
   showLock(false);
 }
@@ -233,6 +235,7 @@ async function logout() {
   await V.disableBiometric();
   Object.assign(S, { user: null, vaultRow: null, dk: null, loginPassword: null, clients: [], projects: [], services: [], payments: [], expenses: [], links: [], log: [], settings: null });
   LF.reset();
+  MOD.reset();
   closeModal();
   showLogin();
 }
@@ -317,19 +320,22 @@ const ICON = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.6-1.3-.6-2.1 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>',
+  modulos: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
 async function enterApp() {
-  await loadAll();
-  const items = [['painel', 'Painel'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['despesas', 'Despesas'], ['leads', 'Lead Finder'], ['ajustes', 'Ajustes']];
+  await Promise.all([loadAll(), MOD.loadAll()]);
+  const items = [['painel', 'Painel'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['leads', 'Lead Finder'], ['modulos', 'Módulos'], ['ajustes', 'Ajustes']];
   setScreen(`<div class="shell"><nav class="nav" aria-label="Principal"><div class="brand">Central</div>${items
-    .map(([k, n]) => `<a href="#/${k === 'ajustes' ? 'config' : k}" data-nav="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${k === 'leads' ? '<span class="nav-long">Lead Finder</span><span class="nav-short">Leads</span>' : n}</a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div></div>`);
+    .map(([k, n]) => `<a href="#/${k === 'ajustes' ? 'config' : k === 'modulos' ? 'm' : k}" data-nav="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${k === 'leads' ? '<span class="nav-long">Lead Finder</span><span class="nav-short">Leads</span>' : n}</a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div>${MOD.focusChip()}</div>`);
   S.booted = true;
   if (!location.hash || location.hash === '#') location.hash = '#/painel';
   route();
   bump();
   renderTimer();
   autoTasks();
+  MOD.afterEnter({ fresh: S.freshLogin });
+  S.freshLogin = false;
 }
 /* tarefas automáticas ao abrir: backup diário no Drive e verificação diária dos sites */
 async function autoTasks() {
@@ -371,8 +377,8 @@ setInterval(() => { const t = X.timerGet(), c = $('#timer-clock'); if (t && c) c
 function route() {
   const view = $('#view');
   if (!view || !S.dk) return;
-  const [, a, id] = (location.hash || '#/painel').split('/');
-  const map = { painel: 'painel', clientes: 'clientes', projetos: 'projetos', despesas: 'despesas', config: 'ajustes', doc: 'projetos', leads: 'leads', lembretes: 'painel' };
+  const [, a, id, sub] = (location.hash || '#/painel').split('/');
+  const map = { painel: 'painel', clientes: 'clientes', projetos: 'projetos', despesas: 'modulos', config: 'ajustes', doc: 'projetos', leads: 'leads', lembretes: 'modulos', m: 'modulos' };
   document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === (map[a] || 'painel')));
   if (a === 'projetos' && id && id !== S.lastProj) S.ptab = 'resumo';
   if (a === 'clientes' && id && id !== S.lastCli) S.ctab = 'projetos';
@@ -387,6 +393,7 @@ function route() {
     else if (a === 'doc') html = vDoc(id);
     else if (a === 'leads') html = LF.view(id);
     else if (a === 'lembretes') html = vReminders();
+    else if (a === 'm') html = MOD.view(id, sub);
     else html = vDashboard();
   } catch (e) { console.error(e); html = `<div class="empty">Algo deu errado ao montar esta tela.</div>`; }
   view.innerHTML = html;
@@ -534,7 +541,7 @@ function dueBadge(d) {
 function reminderCard(r) {
   const who = remWho(r);
   return `<div class="card rem-item ${r.done_at ? 'done' : ''}"><button class="tick" data-action="rem-done" data-id="${r.id}" aria-label="${r.done_at ? 'Reabrir' : 'Marcar como feito'}">${r.done_at ? '✓' : ''}</button>
-    <div class="rem-b"><div class="t">${esc(r.title)}</div><div class="small muted">${r.done_at ? 'feito em ' + fmtDate(r.done_at) : dueBadge(r.due_on)}${who ? ' · ' + who : ''}</div></div>
+    <div class="rem-b"><div class="t">${esc(r.title)}</div><div class="small muted">${r.done_at ? 'feito em ' + fmtDate(r.done_at) : dueBadge(r.due_on)}${r.remind_at && !r.done_at ? ' · ' + new Date(r.remind_at).toTimeString().slice(0, 5) : ''}${r.repeat && r.repeat !== 'none' ? ' · repete' : ''}${who ? ' · ' + who : ''}</div></div>
     <button class="btn sm" data-action="rem-edit" data-id="${r.id}">Editar</button></div>`;
 }
 function leadDueCard(l) {
@@ -558,7 +565,10 @@ function formReminder(r = {}, link = {}) {
   return `<form data-form="reminder" class="stack"><input type="hidden" name="id" value="${v('id')}"><input type="hidden" name="client_id" value="${v('client_id')}"><input type="hidden" name="project_id" value="${v('project_id')}"><input type="hidden" name="company_id" value="${v('company_id')}">
     ${who ? `<div class="muted small">${who}</div>` : ''}
     <label>O que fazer*<input name="title" required maxlength="200" value="${v('title')}" placeholder="Ex.: perguntar se gostou da demo"></label>
-    <label>Quando*<input name="due_on" type="date" required value="${esc(r.due_on || plus(3))}"></label>
+    ${!MOD.hasNewSchema() ? `<label>Quando*<input name="due_on" type="date" required value="${esc(r.due_on || plus(3))}"></label>` : `<div class="two"><label>Quando*<input name="due_on" type="date" required value="${esc(r.due_on || plus(3))}"></label>
+    <label>Horário do aviso<input name="remind_time" type="time" value="${esc(r.remind_at ? new Date(r.remind_at).toTimeString().slice(0, 5) : '')}"></label></div>
+    <label>Repetir<select name="repeat">${[['none', 'Não repetir'], ['daily', 'Todo dia'], ['weekly', 'Toda semana'], ['monthly', 'Todo mês']].map(([k, n]) => `<option value="${k}" ${(r.repeat || 'none') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <p class="small muted" style="margin:0">Com horário, o aviso chega como notificação no celular (ative em Ajustes > Notificações).</p>`}
     <div class="row">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana'], [30, 'Em 1 mês']].map(([n, l]) => `<button type="button" class="btn sm" data-action="rem-in" data-d="${plus(n)}">${l}</button>`).join('')}</div>
     <div class="row"><button class="btn primary">Salvar</button>${r.id ? `<button type="button" class="btn danger" data-action="rem-del" data-id="${r.id}">Excluir</button>` : ''}</div></form>`;
 }
@@ -626,6 +636,7 @@ function vDashboard() {
   <div class="row"><div class="tabs">${per.map(([k, n]) => `<button class="tab ${S.period === k ? 'on' : ''}" data-action="period" data-p="${k}">${n}</button>`).join('')}</div>
     <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}" title="${light ? 'Tema escuro' : 'Tema claro'}"><svg viewBox="0 0 24 24">${light ? ICON.moon : ICON.sun}</svg></button>
     <a class="iconbtn" href="#/config" aria-label="Aparência" title="Aparência"><svg viewBox="0 0 24 24">${ICON.palette}</svg></a></div></div>
+  ${MOD.dashToday()}
   <div class="dash">
     <div class="kpis">
       ${kpi(1, 'k1', ICON.despesas, 'Despesas', cnt(exp), last.map((m) => m.e), true)}
@@ -1038,11 +1049,14 @@ function vSettings() {
     <div class="two"><label>Cidade (vai no Pix)<input name="pix_city" maxlength="40" value="${esc(st.pix_city || '')}" placeholder="São Paulo"></label><label>Meta de faturamento por mês (R$)<input name="monthly_goal" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(st.monthly_goal ?? '')}"></label></div>
     <label>Checklist de entrega (um item por linha)<textarea name="checklist_template" rows="8">${esc((Array.isArray(st.checklist_template) && st.checklist_template.length ? st.checklist_template : X.DEFAULT_CHECKLIST).join('\n'))}</textarea></label>
     <button class="btn primary">Salvar</button></form>
+  <div class="section"><h2>Notificações</h2></div>
+  ${MOD.pushSettingsHTML()}
   <div class="section"><h2>Segurança</h2></div>
   <div class="card stack">
     <div class="item"><div><div class="t">Biometria neste aparelho</div><div class="muted small">${bio ? 'Ativa (' + (bio.mode === 'prf' ? 'chave protegida pelo aparelho' : 'atalho de acesso') + '). O login normal continua valendo.' : 'Atalho para abrir o app com digital ou rosto.'}</div></div>
     ${bio ? '<button class="btn sm" data-action="disable-bio">Desativar</button>' : '<button class="btn sm primary" data-action="enable-bio">Ativar</button>'}</div>
     <div class="item"><div><div class="t">Trocar senha</div><div class="muted small">Também reprotege o cofre com a nova senha.</div></div><button class="btn sm" data-action="change-pw">Trocar</button></div>
+    <div class="item"><div><div class="t">Logins e sair de todos os aparelhos</div><div class="muted small">Últimos acessos e logout global.</div></div><a class="btn sm" href="#/m/seguranca">Abrir</a></div>
     <div class="item"><div><div class="t">Bloquear agora</div><div class="muted small">Bloqueia sozinho após 5 min parado ou 1 min em segundo plano.</div></div><button class="btn sm" data-action="lock">Bloquear</button></div>
   </div>
   <div class="section"><h2>Backup</h2></div>
@@ -1069,7 +1083,7 @@ function vDrive(st) {
 }
 function buildDump() {
   return { app: 'central', version: 2, exported_at: new Date().toISOString(), vault_keys: S.vaultRow,
-    tables: { clients: S.clients, projects: S.projects, project_services: S.services, payments: S.payments, expenses: S.expenses, project_links: S.links, activity_log: S.log, time_entries: S.timeEntries, reminders: S.reminders, app_settings: S.settings } };
+    tables: { clients: S.clients, projects: S.projects, project_services: S.services, payments: S.payments, expenses: S.expenses, project_links: S.links, activity_log: S.log, time_entries: S.timeEntries, reminders: S.reminders, app_settings: S.settings, ...MOD.dumpTables() } };
 }
 async function driveBackup(manual) {
   const st = S.settings;
@@ -1111,7 +1125,7 @@ async function restoreBackup(file) {
   const resumo = RESTORE_ORDER.map((k) => `${(t[k] || []).length} ${k.replace('_', ' ')}`).join(', ');
   if (!(await confirmModal(`Restaurar backup de ${fmtDate((dump.exported_at || '').slice(0, 10))}? (${resumo}). Registros com o mesmo id serão sobrescritos; nada é apagado.`))) return;
   const uid = S.user.id;
-  for (const k of RESTORE_ORDER) {
+  for (const k of [...RESTORE_ORDER, ...MOD.RESTORE_ORDER.filter((x) => Array.isArray(t[x]) && t[x].length)]) {
     // Ligações com leads que não existem nesta conta são removidas (senão o banco recusa).
     const leadIds = new Set(S.leadsLite.map((l) => l.id));
     const rows = (t[k] || []).map((r) => { const o = { ...r, user_id: uid }; if (o.lead_id && !leadIds.has(o.lead_id)) o.lead_id = null; if (k === 'reminders' && o.company_id && !leadIds.has(o.company_id)) o.company_id = null; return o; });
@@ -1124,7 +1138,7 @@ async function restoreBackup(file) {
     const r = await sb.from('app_settings').upsert({ ...t.app_settings, user_id: uid }, { onConflict: 'user_id' });
     if (r.error) throw new Error('Falha em app_settings: ' + r.error.message);
   }
-  await refresh();
+  await refresh(); await MOD.loadAll(); route();
   toast('Backup restaurado');
 }
 
@@ -1294,6 +1308,31 @@ async function convertLead(c) {
 LF.init({ sb, esc, toast, openModal, closeModal, askModal, confirmModal, guard, friendly, route, fmtTs, fmtDate, brl, nn, safeUrl, waLink, settings: () => S.settings, userId: () => S.user?.id,
   convertLead, clientForLead: (id) => S.clients.find((c) => c.lead_id === id) || null, newReminder: (companyId) => openModal('Novo lembrete', formReminder({}, { company_id: companyId })) });
 Object.assign(act, LF.actions);
+/* módulos do app pessoal (modules/): treino, tempo, notícias, foco, escola, hábitos, notas, finanças, assistente… */
+function softRender() {
+  // não redesenha enquanto a pessoa digita num campo da tela (evita apagar o texto)
+  const a = document.activeElement;
+  if (a && a.closest?.('#view') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio') return;
+  if (!$('#modal').hidden) return;
+  rerenderKeepScroll();
+}
+MOD.init({ sb, esc, toast, openModal, closeModal, askModal, confirmModal, guard, friendly, route, rerender: softRender, fmtTs, fmtDate, brl, safeUrl,
+  settings: () => S.settings, setSettings: (st) => { S.settings = st; }, userId: () => S.user?.id,
+  projects: () => S.projects, payments: () => S.payments, reminders: () => S.reminders,
+  reminderChanged: (row) => { S.reminders = [...S.reminders.filter((r) => r.id !== row.id), row]; },
+  reminderDone: (id, removed) => { S.reminders = removed ? S.reminders.filter((r) => r.id !== id) : S.reminders.map((r) => (r.id === id ? { ...r, done_at: new Date().toISOString() } : r)); },
+  coreSearch: (q) => {
+    const n = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return [
+      ...S.clients.filter((c) => n([c.name, c.company, c.notes, c.whatsapp, c.instagram].join(' ')).includes(q)).map((c) => ({ t: c.name, s: 'Cliente' + (c.company ? ' · ' + c.company : ''), href: '#/clientes/' + c.id })),
+      ...S.projects.filter((p) => n([p.name, p.notes, p.live_url].join(' ')).includes(q)).map((p) => ({ t: p.name, s: 'Projeto de cliente · ' + (STAGE_NAME[p.stage] || ''), href: '#/projetos/' + p.id })),
+      ...S.leadsLite.filter((l) => n(l.name).includes(q)).slice(0, 15).map((l) => ({ t: l.name, s: 'Lead', href: '#/leads/' + l.id })),
+      ...S.reminders.filter((r) => !r.done_at && n(r.title).includes(q)).map((r) => ({ t: r.title, s: 'Lembrete · ' + fmtDate(r.due_on), href: '#/lembretes' })),
+      ...S.expenses.filter((x) => n([x.description, x.category].join(' ')).includes(q)).slice(0, 10).map((x) => ({ t: x.description, s: 'Despesa · ' + brl(x.amount), href: '#/despesas' })),
+    ];
+  },
+});
+Object.assign(act, MOD.actions);
 async function setStage(p, stage) {
   const patch = { stage };
   if (stage === 'publicacao' && !p.published_at) patch.published_at = today();
@@ -1310,6 +1349,7 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-action-change]');
   if (!el) return;
   if (LF.onChange(el)) return;
+  if (MOD.onChange(el)) return;
   if (el.dataset.actionChange === 'pfilter') { S.pfilter = el.value; route(); }
   if (el.dataset.actionChange === 'restore-file') { const f = el.files?.[0]; el.value = ''; guard(() => restoreBackup(f)); }
   if (el.dataset.actionChange === 'stage') guard(() => setStage(projectOf(el.dataset.id), el.value));
@@ -1322,6 +1362,10 @@ document.addEventListener('change', (e) => {
     Object.assign(p, row); rerenderKeepScroll();
   });
 });
+document.addEventListener('input', (e) => {
+  const el = e.target.closest?.('[data-action-input]');
+  if (el) MOD.onInput(el);
+});
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(null); });
 
 /* ============ formulários ============ */
@@ -1329,7 +1373,7 @@ const forms = {
   login: async (f, d) => {
     const { data, error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.password });
     if (error) throw error;
-    S.user = data.user; S.loginPassword = d.password;
+    S.user = data.user; S.loginPassword = d.password; S.freshLogin = true;
     await afterSignIn();
   },
   signup: async (f, d) => {
@@ -1366,7 +1410,10 @@ const forms = {
   },
   ask: (f, d) => closeModal(d),
   reminder: async (f, d) => {
+    const remind_at = nn(d.remind_time) && d.due_on ? new Date(`${d.due_on}T${d.remind_time}:00`).toISOString() : null;
+    const prev = d.id ? S.reminders.find((r) => r.id === d.id) : null;
     const obj = { title: d.title.trim(), due_on: d.due_on, client_id: nn(d.client_id), project_id: nn(d.project_id), company_id: nn(d.company_id) };
+    if (MOD.hasNewSchema()) { Object.assign(obj, { remind_at, repeat: d.repeat || 'none' }); if (!prev || (prev.remind_at || null) !== remind_at) obj.pushed_at = null; }
     const row = await save('reminders', d.id || null, obj);
     S.reminders = [...S.reminders.filter((r) => r.id !== row.id), row];
     closeModal(); toast('Lembrete salvo'); rerenderKeepScroll();
@@ -1444,6 +1491,7 @@ const forms = {
   },
 };
 Object.assign(forms, LF.forms);
+Object.assign(forms, MOD.forms);
 document.addEventListener('submit', (e) => {
   const f = e.target.closest('form[data-form]');
   if (!f) return;

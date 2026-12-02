@@ -1,6 +1,6 @@
 # Central
 
-App pessoal (PWA) do Gabriel para organizar o trabalho de criação de sites: clientes, projetos, pagamentos, despesas e acessos (logins/senhas) de cada projeto. Uso individual, em português do Brasil.
+App pessoal (PWA) do Gabriel, tudo-em-um: o trabalho com sites (clientes, projetos, pagamentos, despesas, acessos, Lead Finder) e a vida pessoal (treino, tempo, notícias, foco, escola, hábitos, notas, atalhos, finanças, agenda, assistente de IA, alarme). Uso individual, em português do Brasil. Também vira app Windows (Tauri) e Android (Capacitor), que abrem o site publicado.
 
 ## Stack
 - Front-end estático, sem build: `index.html`, `app.js` (telas e lógica), `crypto.js` (cofre e biometria), `extras.js` (Pix, Google Drive, cronômetro, checklist), `styles.css`, `sw.js`, `manifest.webmanifest`, `drive-callback.html/.js` (retorno do login do Google).
@@ -73,3 +73,31 @@ vault_keys, clients, projects, project_services, payments, expenses, project_lin
 - Pendências: a busca real no Overpass e o fluxo com login real ainda não foram confirmados pelo usuário; a 1ª tentativa dele (São Paulo inteira, "serviços") ficou travada, e por isso o raio padrão virou 2 km e área grande falha rápido.
 - A Edge Function `lf-search` no Supabase é um resto desativado (responde 410); pode ser apagada no painel.
 - Plano gratuito do Supabase só mantém 2 projetos ativos: em 16/11/2026 o Macacadas Map foi pausado para a Central voltar.
+
+
+## App pessoal (02/12/2026) — módulos em `modules/`
+Plano completo no doc "Plano da Central — app pessoal tudo-em-um" (Claude Docs). Cada módulo é um arquivo em `modules/` que exporta `mod` ({ id, name, group, desc, icon, tables, load(), view(sub), dash(), search(q), summary() }) e, se precisar, `actions`, `forms`, `onChange`, `onInput`. `modules/index.js` registra todos, monta o hub (`#/m`), a busca global (`#/m/busca`) e o bloco "Hoje" do Painel; `modules/ctx.js` tem os utilitários comuns (C = contexto vindo do app.js, M = dados carregados).
+- Rotas: `#/m/<id>` (treino, tempo, noticias, foco, projetos, financas, escola, habitos, notas, atalhos, agenda, assistente, alarme, seguranca). Nav: Painel, Clientes, Projetos, Lead Finder, Módulos, Ajustes (Despesas e Lembretes ficam no hub).
+- **Módulo independente**: se o load() falhar (ex.: tabela ainda não existe), só ele mostra "configurar"; o resto funciona. `MOD.hasNewSchema()` testa se `reminders.remind_at` existe — sem a migração nova, o formulário de lembrete esconde horário/repetição e Ajustes esconde Notificações.
+- Ao bloquear/sair, `MOD.reset()` apaga os dados dos módulos da memória.
+- **Banco**: migração `supabase/migrations/20261202_central_app_pessoal.sql` (tabelas novas com RLS + aal2, colunas novas em app_settings e reminders, `app_config` com versão mínima dos apps, funções do Vault e o agendador pg_cron). Ela **ainda não foi aplicada** em 02/12 (o MCP pediu confirmação e o usuário estava dormindo).
+- **Edge Functions novas** (publicadas em 02/12, `verify_jwt` desligado, conferem getUser + aal2 em `auth.ts`): `news-feed` (lê RSS das fontes, com o guard SSRF), `central-cron` (push de lembretes com horário e repetição, resumo da manhã, monitor dos sites do GitHub; chamada pelo pg_cron a cada 5 min com o header `x-central-cron` = segredo `central_cron_secret` do Vault; também atende o app: `{vapid}`, `{test}`, `{check_sites}`, `{morning_preview}`), `assistant` (IA via API da Anthropic, chave no secret `ANTHROPIC_API_KEY`, modelo em `ANTHROPIC_MODEL`, padrão claude-haiku-5-5). Código comum em `supabase/functions/_shared/` copiado para cada função (o deploy pelo MCP não aceita import de fora da pasta).
+- **Push (Web Push)**: chaves VAPID criadas pela própria `central-cron` na 1ª chamada e guardadas no Vault (`central_vapid_public/private`); o app lê a pública pela RPC `central_vapid_public()`. O `sw.js` mostra a notificação e abre a rota certa ao tocar.
+- **Tempo**: Open-Meteo direto do navegador (CSP libera api.open-meteo.com e geocoding-api.open-meteo.com). Cidade em app_settings (city, latitude, longitude, timezone).
+- **Projetos pessoais**: lista dos repositórios com GitHub Pages vem da API pública do GitHub pelo navegador (CSP libera api.github.com; 60 consultas/h sem login), 1x por dia ao abrir; `central-cron` confere se os sites estão no ar.
+- **Agenda Google**: só leitura, token implícito no navegador com o mesmo ID de cliente OAuth do Drive (escopo calendar.readonly; o `drive-callback.js` atende os dois pelo `central.oauth.kind`). Eventos ficam em localStorage (`central.gcal.events`) para o painel. O login do Google não funciona dentro dos apps Windows/Android (WebView); conectar pelo navegador.
+- **Hábitos automáticos**: `autoHabit('treino'|'foco'|'escola')` marca hábitos com `auto` quando treino é registrado, foco concluído ou trabalho entregue.
+- **Escola**: cada prazo cria/atualiza um lembrete (reminders.source = 'escola') no dia anterior às 18h.
+- **Finanças pessoais**: separadas das despesas dos projetos; "Lançar como entrada" importa pagamentos recebidos de clientes (fin_transactions.payment_id único).
+- **Backup**: "Exportar tudo" inclui as tabelas dos módulos (`MOD.dumpTables()`), e a restauração também (`MOD.RESTORE_ORDER`).
+
+## Apps Windows e Android (`apps/`)
+- Os dois abrem `https://gabriellimakuiawinski-alt.github.io/Central/`, então telas e lógica se atualizam com o push no main (GitHub Pages). Só a "casca" nativa precisa de versão nova.
+- `apps/windows`: Tauri 2, instalador NSIS, atualizador (plugin updater) que lê `releases/latest/download/latest.json` e instala versões assinadas. Chave pública no `tauri.conf.json`; a privada vai no secret `TAURI_SIGNING_PRIVATE_KEY` do GitHub.
+- `apps/android`: Capacitor 7 + plugin próprio `CentralAlarm` (Java, `apps/android/plugin/`) que cria alarmes no Relógio (AlarmClock.ACTION_SET_ALARM). `scripts/patch-android.mjs` roda depois do `cap add android` (copia plugin e ícones, permissão SET_ALARM, assinatura por variáveis de ambiente, versão).
+- `.github/workflows/apps.yml`: tag `v*` (ou Run workflow) gera o instalador do Windows e o APK e publica no Release. Secrets: TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD (vazio), ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (alias `central`).
+- Os apps mandam a versão no user agent (`CentralWindows/x.y.z`, `CentralAndroid/x.y.z`); se `app_config.min_version` for maior, o site pede para atualizar.
+- Google Play (teste interno) não configurado: precisa de conta de desenvolvedor (taxa única). Hoje o APK é instalado direto.
+
+## Testes locais
+Sem acesso ao Supabase real, a interface foi testada com um cliente Supabase falso em memória (Playwright, servindo a pasta com `python3 -m http.server 8080`). Nada disso fica no repositório.

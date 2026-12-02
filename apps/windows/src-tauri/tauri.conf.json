@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Central",
+  "version": "1.0.0",
+  "identifier": "io.github.gabriellimakuiawinski.central",
+  "build": { "frontendDist": "../www" },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Central",
+        "url": "https://gabriellimakuiawinski-alt.github.io/Central/",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 380,
+        "minHeight": 600,
+        "center": true,
+        "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0 CentralWindows/1.0.0"
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Gabriel Kuiawinski",
+    "shortDescription": "Central — app pessoal",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"] } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBEMzNGMTYwNDZCNzNFREIKUldUYlByZEdZUEV6RFNNbzNEQWlhYzJFQ1g1cnZsTE5UbDdJRVNmVzZ6b05RejJLeVUzOWcxN1AK",
+      "endpoints": ["https://github.com/gabriellimakuiawinski-alt/Central/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.gabriellimakuiawinski.central",
+  "appName": "Central",
+  "webDir": "www",
+  "server": {
+    "url": "https://gabriellimakuiawinski-alt.github.io/Central/",
+    "androidScheme": "https",
+    "allowNavigation": ["gabriellimakuiawinski-alt.github.io"]
+  },
+  "android": {
+    "appendUserAgent": "CentralAndroid/1.0.0",
+    "allowMixedContent": false
+  }
+}

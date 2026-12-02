@@ -1,0 +1,69 @@
+// Assistente de IA: chat que responde com base nos dados do painel. A IA roda na Edge Function "assistant";
+// a chave fica só lá. Finanças e clientes só vão junto quando você marca a opção na pergunta.
+import { C, M, rows, fn, e, head, empty, saveSettings } from './ctx.js';
+import { eventsOn } from './agenda.js';
+import { mod as tempo } from './tempo.js';
+
+const A = { sending: false, money: false, used: null };
+const QUICK = ['O que tenho hoje?', 'O que vence esta semana?', 'Qual meu treino de hoje?', 'Me ajuda a planejar a tarde'];
+// texto simples com quebras de linha e **negrito**
+const fmt = (s) => e(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+
+export const mod = {
+  id: 'assistente', name: 'Assistente', group: 'IA e nativo', desc: 'Pergunte sobre o seu dia e seus dados',
+  icon: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+  tables: ['assistant_messages'],
+  async load() { M.chat = (await rows('assistant_messages', 'created_at', false, 60)).reverse(); },
+  view() {
+    const st = C.settings() || {};
+    return head('Assistente', '<button class="btn sm" data-action="ai-settings">Ajustes</button>') + `
+    <div class="chat" id="chat-box">${M.chat.map((m) => `<div class="msg ${m.role}">${fmt(m.content)}</div>`).join('') || `<div class="empty">Pergunte sobre treino, agenda, lembretes, escola, hábitos e metas. ${st.ai_include_money ? '' : 'Finanças e clientes só entram quando você marcar a opção abaixo.'}</div>`}
+      ${A.sending ? '<div class="msg assistant typing"><i></i><i></i><i></i></div>' : ''}</div>
+    <div class="row chips" style="margin:10px 0">${QUICK.map((q) => `<button class="chip" data-action="ai-quick" data-q="${e(q)}" ${A.sending ? 'disabled' : ''}>${e(q)}</button>`).join('')}</div>
+    <form class="chat-in" data-form="ai-send"><textarea name="message" rows="2" maxlength="2000" placeholder="Escreva sua pergunta…" required ${A.sending ? 'disabled' : ''}></textarea><button class="btn primary" ${A.sending ? 'disabled' : ''}>Enviar</button></form>
+    ${st.ai_include_money ? '' : `<label class="switch small" style="margin-top:8px"><input type="checkbox" data-action-change="ai-money" ${A.money ? 'checked' : ''}><span>Incluir finanças e clientes nesta pergunta</span></label>`}
+    <p class="small muted">${A.used != null ? `${A.used} de ${st.ai_daily_limit ?? 30} perguntas nas últimas 24 h. ` : ''}As respostas podem errar; confira o que for importante.</p>`;
+  },
+};
+async function send(text) {
+  if (A.sending || !text.trim()) return;
+  A.sending = true;
+  M.chat.push({ role: 'user', content: text.trim(), created_at: new Date().toISOString(), tmp: true });
+  C.route(); scrollChat();
+  try {
+    const calendar = eventsOn(new Date().toISOString().slice(0, 10)).map((ev) => `${ev.allDay ? 'dia todo' : new Date(ev.start).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} ${ev.title}`);
+    const r = await fn('assistant', { message: text.trim(), include_money: A.money, calendar, weather: tempo.summary?.() || '' });
+    M.chat = M.chat.filter((m) => !m.tmp).concat(r.messages || []);
+    A.used = r.used; A.money = false;
+  } catch (err) {
+    M.chat = M.chat.filter((m) => !m.tmp);
+    C.toast(err.message, true);
+  }
+  A.sending = false; C.route(); scrollChat();
+}
+const scrollChat = () => requestAnimationFrame(() => { const b = document.getElementById('chat-box'); if (b) b.scrollTop = b.scrollHeight; window.scrollTo(0, document.body.scrollHeight); });
+const formSettings = (st) => `<form data-form="ai-settings" class="stack">
+  <label>Limite de perguntas por 24 horas<input name="ai_daily_limit" type="number" min="0" max="500" value="${e(st.ai_daily_limit ?? 30)}"></label>
+  <label class="switch"><input type="checkbox" name="ai_include_money" ${st.ai_include_money ? 'checked' : ''}><span>Sempre incluir finanças e clientes</span></label>
+  <p class="small muted" style="margin:0">O teto de gasto em dinheiro fica no painel da API (console.anthropic.com > Billing > Limits). Defina um valor baixo, por exemplo US$ 5 por mês.</p>
+  <div class="row"><button class="btn primary">Salvar</button><button type="button" class="btn danger" data-action="ai-clear">Apagar conversa</button></div></form>`;
+export const actions = {
+  'ai-quick': (el) => send(el.dataset.q),
+  'ai-settings': () => C.openModal('Assistente', formSettings(C.settings() || {})),
+  'ai-clear': () => C.guard(async () => {
+    if (!(await C.confirmModal('Apagar todo o histórico da conversa?', 'Apagar'))) return;
+    const r = await C.sb.from('assistant_messages').delete().not('id', 'is', null);
+    if (r.error) throw r.error;
+    M.chat = []; C.route();
+  }),
+};
+export function onChange(el) { if (el.dataset.actionChange !== 'ai-money') return false; A.money = el.checked; return true; }
+export const forms = {
+  'ai-send': async (f, d) => { f.reset(); await send(d.message || ''); },
+  'ai-settings': async (f, d) => { await saveSettings({ ai_daily_limit: Math.max(0, Math.min(500, parseInt(d.ai_daily_limit, 10) || 0)), ai_include_money: !!d.ai_include_money }); C.closeModal(); C.toast('Salvo'); C.route(); },
+};
+// Enter envia; Shift+Enter quebra linha
+document.addEventListener('keydown', (ev) => {
+  const t = ev.target;
+  if (ev.key === 'Enter' && !ev.shiftKey && t?.matches?.('form[data-form="ai-send"] textarea')) { ev.preventDefault(); t.form.requestSubmit(); }
+});
