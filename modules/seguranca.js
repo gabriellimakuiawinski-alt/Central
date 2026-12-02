@@ -18,7 +18,7 @@ export const mod = {
   tables: ['login_events'],
   async load() { M.logins = await rows('login_events', 'created_at', false, 50); },
   view() {
-    return head('Segurança e backup') + `
+    return head('Segurança e backup', '', '#/painel') + `
     <div class="card stack">
       <div class="item"><div><div class="t">Este aparelho</div><div class="small muted">${e(deviceName())}</div></div></div>
       <div class="item"><div><div class="t">Sair de todos os aparelhos</div><div class="muted small">Derruba as sessões abertas em qualquer lugar, inclusive esta. Use se perdeu o celular.</div></div><button class="btn sm danger" data-action="sg-global">Sair de todos</button></div>

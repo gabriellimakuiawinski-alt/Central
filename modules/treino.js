@@ -224,3 +224,10 @@ export const forms = {
     C.toast('Séries registradas'); C.route();
   },
 };
+
+// Resumo para o widget do Início
+export function todayInfo() {
+  const ws = todayWorkouts();
+  const done = (M.workoutLogs || []).filter((l) => l.done_on === today());
+  return { names: ws.map((w) => w.name), exercises: ws.reduce((a, w) => a + itemsOf(w.id).length, 0), doneExercises: new Set(done.map((l) => l.exercise_id)).size };
+}

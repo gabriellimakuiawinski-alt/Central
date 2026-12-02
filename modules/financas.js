@@ -22,7 +22,7 @@ export const mod = {
     for (const b of M.budgets) if (!cats.has(b.category)) cats.set(b.category, 0);
     const maxCat = Math.max(1, ...cats.values(), ...M.budgets.map((b) => Number(b.monthly_limit)));
     const pending = importable();
-    return head('Finanças pessoais', '<button class="btn primary" data-action="fin-new">+ Lançamento</button>') + `
+    return head('Finanças pessoais', '<button class="btn primary" data-action="fin-new">+ Lançamento</button>', '#/painel') + `
     <div class="row between" style="margin-bottom:12px"><button class="iconbtn" data-action="fin-month" data-d="-1" aria-label="Mês anterior">‹</button><b>${monthName(k)}</b><button class="iconbtn" data-action="fin-month" data-d="1" aria-label="Próximo mês" ${k >= today().slice(0, 7) ? 'disabled' : ''}>›</button></div>
     <div class="grid g3"><div class="card stat"><div class="k">Entradas</div><div class="v pos">${C.brl(inc)}</div></div><div class="card stat"><div class="k">Gastos</div><div class="v neg">${C.brl(out)}</div></div><div class="card stat"><div class="k">Saldo</div><div class="v ${inc - out < 0 ? 'neg' : ''}">${C.brl(inc - out)}</div></div></div>
     ${pending.length && k === today().slice(0, 7) ? `<div class="notice">${pending.length} recebimento${pending.length > 1 ? 's' : ''} de cliente neste mês ainda não lançado${pending.length > 1 ? 's' : ''} (${C.brl(sum(pending, (p) => p.amount))}). <button class="btn sm" data-action="fin-import">Lançar como entrada</button></div>` : ''}

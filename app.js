@@ -227,6 +227,12 @@ async function afterUnlock() {
   await Promise.all([loadProtected(), MOD.loadLocked()]);
   route(); bump(); renderTimer(); autoTasks();
 }
+// Abas do Dashboard (tudo que é de sites e dinheiro, atrás da senha)
+function dashTabs(a, id) {
+  const cur = a === 'm' ? 'm/' + id : a === 'doc' ? 'projetos' : a;
+  const tabs = [['painel', 'Visão geral'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['leads', 'Lead Finder'], ['despesas', 'Despesas'], ['m/financas', 'Finanças'], ['m/seguranca', 'Segurança'], ['config', 'Ajustes']];
+  return `<nav class="dash-tabs" aria-label="Dashboard">${tabs.map(([k, n]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${n}</a>`).join('')}<button class="dash-lock" data-action="lock" title="Bloquear o Dashboard" aria-label="Bloquear o Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button></nav>`;
+}
 // Rotas que mostram dinheiro, clientes ou ajustes da conta
 const PROTECTED_ROUTES = new Set(['painel', 'clientes', 'projetos', 'despesas', 'config', 'doc', 'leads']);
 const isProtected = (a, id) => PROTECTED_ROUTES.has(a) || (a === 'm' && MOD.isLocked(id));
@@ -235,10 +241,10 @@ function vLocked(a) {
   const bio = !!V.deviceInfo();
   // no celular com biometria, abre o pedido sozinho (no máximo uma vez a cada 20 s)
   if (bio && Date.now() - bioTried > 20000) { bioTried = Date.now(); setTimeout(() => unlockBio(true), 250); }
-  const what = { painel: 'o Painel', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
+  const what = { painel: 'o Dashboard', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
   return `<div class="center-in"><form class="card auth stack locked-card" data-form="unlock">
     <div class="lock-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-    <div><h2 style="margin:0">Área protegida</h2><p class="muted" style="margin:4px 0 0">Para ver ${what}, confirme que é você.</p></div>
+    <div><h2 style="margin:0">Dashboard protegido</h2><p class="muted" style="margin:4px 0 0">Para ver ${what}, confirme que é você.</p></div>
     ${bio ? '<button type="button" class="btn primary block" data-action="unlock-bio">Desbloquear com biometria</button>' : ''}
     <label>${bio ? 'Ou digite a senha' : 'Senha da conta'}<input name="password" type="password" autocomplete="current-password" ${bio ? '' : 'required autofocus'}></label>
     <button class="btn ${bio ? '' : 'primary'} block">Desbloquear</button>
@@ -275,6 +281,9 @@ async function freshAuth() {
   try { await V.openWithPassword(S.vaultRow, r.pw); S.lastAuthAt = Date.now(); return true; } catch { toast('Senha incorreta', true); return false; }
 }
 
+/* barra de baixo encolhe ao rolar para baixo e volta ao subir */
+let lastY = 0;
+addEventListener('scroll', () => { const y = scrollY; document.body.classList.toggle('nav-min', y > 120 && y > lastY + 4 ? true : y < lastY - 4 ? false : document.body.classList.contains('nav-min')); lastY = y; }, { passive: true });
 /* auto-bloqueio */
 let idleTimer, hiddenAt = 0;
 const bump = () => { clearTimeout(idleTimer); if (S.dk) idleTimer = setTimeout(lock, 5 * 60 * 1000); };
@@ -345,6 +354,9 @@ const unlocked = () => !!S.dk;
 
 /* ============ shell e rotas ============ */
 const ICON = {
+  treino: '<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',
+  escola: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   painel: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   clientes: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -360,9 +372,10 @@ const ICON = {
 };
 async function enterApp() {
   await Promise.all([loadOpen(), S.dk ? loadProtected() : null, MOD.loadAll()]);
-  const items = [['inicio', 'Início'], ['painel', 'Painel'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['modulos', 'Módulos'], ['ajustes', 'Ajustes']];
+  // barra de baixo: o que mais se usa no dia a dia + Dashboard (tudo de sites/dinheiro, com senha) + todos os módulos
+  const items = [['inicio', 'Início', '#/inicio'], ['treino', 'Treino', '#/m/treino'], ['escola', 'Escola', '#/m/escola'], ['dashboard', 'Dashboard', '#/painel'], ['modulos', 'Módulos', '#/m']];
   setScreen(`<div class="shell"><nav class="nav" aria-label="Principal"><div class="brand">Central</div>${items
-    .map(([k, n]) => `<a href="#/${k === 'ajustes' ? 'config' : k === 'modulos' ? 'm' : k}" data-nav="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div>${MOD.focusChip()}</div>`);
+    .map(([k, n, h]) => `<a href="${h}" data-nav="${k}" aria-label="${n}"><span class="nav-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg></span><span class="nav-l">${n}</span></a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div>${MOD.focusChip()}</div>`);
   S.booted = true;
   if (!location.hash || location.hash === '#' || location.hash === '#/painel') location.hash = '#/inicio';
   route();
@@ -411,8 +424,8 @@ function route() {
   const view = $('#view');
   if (!view) return;
   const [, a, id, sub] = (location.hash || '#/inicio').split('/');
-  const map = { inicio: 'inicio', painel: 'painel', clientes: 'clientes', projetos: 'projetos', despesas: 'modulos', config: 'ajustes', doc: 'projetos', leads: 'leads', lembretes: 'modulos', m: 'modulos' };
-  document.querySelectorAll('[data-nav]').forEach((n) => { n.classList.toggle('on', n.dataset.nav === (map[a] || 'inicio')); n.classList.toggle('locked', !S.dk && PROTECTED_ROUTES.has(n.dataset.nav === 'ajustes' ? 'config' : n.dataset.nav)); });
+  const navKey = isProtected(a, id) ? 'dashboard' : a === 'm' && (id === 'treino' || id === 'escola') ? id : a === 'm' || a === 'lembretes' ? 'modulos' : 'inicio';
+  document.querySelectorAll('[data-nav]').forEach((n) => { n.classList.toggle('on', n.dataset.nav === navKey); n.classList.toggle('locked', !S.dk && n.dataset.nav === 'dashboard'); });
   if (isProtected(a, id) && !S.dk) { view.innerHTML = vLocked(a === 'm' ? id : a); window.scrollTo(0, 0); return; }
   if (a === 'projetos' && id && id !== S.lastProj) S.ptab = 'resumo';
   if (a === 'clientes' && id && id !== S.lastCli) S.ctab = 'projetos';
@@ -429,10 +442,12 @@ function route() {
     else if (a === 'lembretes') html = vReminders();
     else if (a === 'm') html = MOD.view(id, sub);
     else if (a === 'painel') html = vDashboard();
-    else html = vHome();
+    else html = MOD.home();
+    if (isProtected(a, id)) html = dashTabs(a, id) + html;
   } catch (e) { console.error(e); html = `<div class="empty">Algo deu errado ao montar esta tela.</div>`; }
   view.innerHTML = html;
   window.scrollTo(0, 0);
+  const tab = view.querySelector('.dash-tabs a.on'); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 16;
   afterRender(view);
 }
 addEventListener('hashchange', route);
@@ -606,21 +621,6 @@ function formReminder(r = {}, link = {}) {
     <p class="small muted" style="margin:0">Com horário, o aviso chega como notificação no celular (ative em Ajustes > Notificações).</p>`}
     <div class="row">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana'], [30, 'Em 1 mês']].map(([n, l]) => `<button type="button" class="btn sm" data-action="rem-in" data-d="${plus(n)}">${l}</button>`).join('')}</div>
     <div class="row"><button class="btn primary">Salvar</button>${r.id ? `<button type="button" class="btn danger" data-action="rem-del" data-id="${r.id}">Excluir</button>` : ''}</div></form>`;
-}
-/* ---- Início: abre sem senha (módulos pessoais e lembretes) ---- */
-function vHome() {
-  const hr = new Date().getHours();
-  const greet = hr < 5 ? 'Boa noite' : hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
-  const nm = String(S.settings?.business_name || '').trim().split(/\s+/)[0];
-  const light = window.CentralTheme?.get().resolved === 'light';
-  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const rem = S.reminders.filter((r) => !r.done_at && r.due_on <= ymd(new Date(Date.now() + 864e5))).sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(0, 5);
-  return `<div class="page-h reveal"><div><div class="eyebrow">${esc(hoje)}</div><h1>${greet}${nm ? ', ' + esc(nm) : ''}</h1></div>
-    <div class="row">${S.dk ? '<button class="btn sm" data-action="lock" title="Bloquear dinheiro e clientes">Bloquear</button>' : '<a class="btn sm" href="#/painel">Abrir Painel</a>'}
-    <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}" title="${light ? 'Tema escuro' : 'Tema claro'}"><svg viewBox="0 0 24 24">${light ? ICON.moon : ICON.sun}</svg></button></div></div>
-  ${MOD.dashToday()}
-  <div class="section"><h2>Lembretes de hoje e amanhã</h2><a class="small" href="#/lembretes">todos</a></div>
-  <div class="stack">${rem.map(reminderCard).join('') || '<div class="empty">Nada para hoje nem amanhã.</div>'}</div>`;
 }
 /* ---- meta do mês e mensalidades ---- */
 function goalCard() {

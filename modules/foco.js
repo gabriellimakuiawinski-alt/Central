@@ -128,3 +128,6 @@ export const forms = {
 };
 // Ícone flutuante do timer, criado pelo app.js no shell
 export const chipHTML = () => '<div id="focus-chip" class="timer focus-chip" hidden></div>';
+
+export const todayMinutes = () => sum((M.focus || []).filter((s) => s.started_at.slice(0, 10) === today()), (s) => s.minutes);
+export const running = () => get();

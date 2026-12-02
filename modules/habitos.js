@@ -117,3 +117,5 @@ export const forms = {
     put(M.goals, d.id ? await upd('goals', d.id, obj) : await ins('goals', obj)); H.tab = 'metas'; C.closeModal(); C.route();
   },
 };
+
+export function todayInfo() { const hs = active(); return { total: hs.length, done: hs.filter((h) => doneOn(h.id, today())).length, level: level(points()) }; }

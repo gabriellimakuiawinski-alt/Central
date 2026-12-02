@@ -102,3 +102,14 @@ export const forms = {
     C.route();
   },
 };
+
+// Resumo para o widget do Início (carrega a previsão se precisar)
+export function weatherNow() {
+  const s = st();
+  if (s.latitude == null) return { needCity: true };
+  if (!W.data && !W.error) load();
+  const d = W.data;
+  if (!d) return { loading: !W.error, error: W.error, city: s.city };
+  const w = describe(d.current.weather_code);
+  return { city: s.city, temp: Math.round(d.current.temperature_2m), text: w.text, icon: w.icon, min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), rain: d.daily.precipitation_probability_max[0] ?? 0 };
+}
