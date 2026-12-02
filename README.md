@@ -34,7 +34,7 @@ Lista com o dia de hoje:
 ### Módulos pessoais
 | Módulo | O que faz |
 |---|---|
-| Treino | Catálogo com 53 exercícios, treinos por dia da semana, registro de séries e gráfico da carga |
+| Treino | Biblioteca com 876 exercícios com fotos e nomes em português, importação do histórico do Hevy (CSV), treinos por dia da semana, registro de séries e gráfico da carga |
 | Tempo | Previsão do dia e da semana (Open-Meteo) |
 | Notícias | Manchetes das suas fontes RSS |
 | Modo foco | Pomodoro ligado a projetos, matérias e trabalhos, com horas da semana |
@@ -96,7 +96,7 @@ Minimalista, no estilo dos apps nativos da Apple:
 - [ ] **Apps Windows e Android:** criar os 4 secrets no GitHub (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`) e enviar a tag `v1.0.0`. Os arquivos estão no `chaves-central.zip`, que não vai para o repositório.
 - [ ] **Chaves:** guardar o `chaves-central.zip` e a chave de recuperação do cofre fora do PC.
 - [ ] **Senha:** salvar num gerenciador de senhas e ativar a biometria no celular (ninguém consegue ver a senha no Supabase; para trocar, use Dashboard > Configurar > Trocar senha, ou o "Send password recovery" do Supabase com a chave de recuperação do cofre).
-- [ ] **Primeiros passos:** escolher a cidade em Tempo, carregar os exercícios em Treino, adicionar fontes em Notícias e cadastrar as matérias em Escola.
+- [ ] **Primeiros passos:** escolher a cidade em Tempo, abrir a Biblioteca em Treino (ou importar o CSV do Hevy), adicionar fontes em Notícias e cadastrar as matérias em Escola.
 
 ### Testar com o login real
 - [ ] Tudo o que foi feito em 02/12 só foi testado com um banco falso no navegador (telas, fluxos, tema claro e escuro, celular e computador).

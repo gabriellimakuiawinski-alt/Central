@@ -64,6 +64,13 @@ vault_keys, clients, projects, project_services, payments, expenses, project_lin
 A lista atualizada (configuração, testes com login real e desenvolvimento) fica no **README.md, seção Pendências**. Manter as duas em sincronia ao concluir algo.
 - Principais em aberto (02/12/2026): calendário de vencimentos de domínio/hospedagem dos clientes; Agenda Google com refresh token no servidor (e criar eventos); decidir se Notas vão para o Dashboard; opção de fonte em Ajustes ficou sem efeito no minimal.css; juntar styles.css + minimal.css; primeiro build dos apps no Actions; tudo de 02/12 testado só com banco falso.
 
+## Treino: biblioteca e importação do Hevy (02/12/2026)
+- `modules/catalogo.js` (gerado, não editar à mão): 876 exercícios do free-exercise-db (domínio público) com nome, grupo, músculos, equipamento, nível e tipo em português; `PASSOS` tem o passo a passo em português só de ~26 exercícios. Fotos por link direto em `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/<id>/<0|1>.jpg` (o caminho é `exercises/`, NÃO `dist/exercises/`); a CSP `img-src` libera esse host. Carregado sob demanda (`import('./catalogo.js')`).
+- `exercises.catalog_id` (migração `20261202_treino_biblioteca.sql`, já aplicada) liga o exercício do usuário à foto. O seed antigo de 53 exercícios foi removido.
+- Aba Biblioteca: busca sem acento (filtra o DOM sem remontar), filtros de grupo/equipamento/tipo, "Adicionar", detalhe com 2 fotos. Miniaturas nas listas e em "Hoje" (toque abre o detalhe).
+- `modules/hevy.js` (lógica pura): lê o CSV do Hevy em português (datas "30 nov 2026, 07:18"), agrupa sessões por título + início, casa os exercícios (nome exato → sem "(equipamento)" → mapa de apelidos → catálogo → cria novo com músculo/equipamento deduzidos), carga 0 vira vazia. Duplicata = `exercise_id|done_on|set_no`, então importar de novo não duplica. Opcionalmente cria treinos por título (dia da semana pelo prefixo; marcado só se a última vez foi há ≤35 dias). Fluxo: Exercícios > "Importar do Hevy" (`runHevyImport` em treino.js).
+- Para atualizar o catálogo: regerar o `catalogo.js` a partir do `exercises.json` do free-exercise-db; sempre manter nomes em português e únicos.
+
 ## Lead Finder (módulo de prospecção, pessoal — sem relação com a Founders)
 - Arquivos: `leads.js` (telas, CRM), `lead-providers.js` (fontes de dados + normalização). Ligado ao `app.js` por `LF.init/view/actions/forms/onChange`; rota `#/leads` e `#/leads/<id>`.
 - Fonte gratuita: OpenStreetMap (Nominatim + Overpass) chamada **pelo navegador** (servidores de nuvem são recusados pelo Overpass; testado). Hosts liberados na CSP do `index.html`. Fontes com chave (Google Places) devem ir em Edge Function.

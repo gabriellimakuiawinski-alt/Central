@@ -10,7 +10,7 @@ Abra a Central > toque na sua inicial (canto de cima do Início) > **Ajustes** >
 
 ## 4. Primeiros passos nos módulos
 - **Tempo:** Módulos > Tempo > escolha sua cidade.
-- **Treino:** aba Treino (barra de baixo) > "Carregar 53 exercícios básicos", depois crie os treinos e marque os dias da semana.
+- **Treino:** aba Treino > Biblioteca (876 exercícios com foto, tudo em português): toque em "Adicionar" nos que você faz. Se usa o Hevy: Exercícios > "Importar do Hevy" com o CSV exportado (Perfil > Configurações > Exportar e importar dados > Exportar treinos). Depois crie os treinos e marque os dias da semana.
 - **Notícias:** "Adicionar fontes sugeridas" (g1, BBC Brasil, Tecnoblog, Canaltech, Olhar Digital) ou cadastre as suas.
 - **Projetos pessoais:** confirme a conta `gabriellimakuiawinski-alt` (pode adicionar as outras contas suas).
 - **Escola:** aba Escola > Matérias > cadastre as matérias; cada prazo cria um lembrete na véspera, às 18h.

@@ -712,3 +712,22 @@ a.rem-item{display:flex}
 .ai-go svg{width:20px;height:20px}
 @media (prefers-reduced-motion: reduce){.ai-cta::before{animation:none;display:none}}
 [data-motion="calm"] .ai-cta::before{animation:none;display:none}
+/* treino: fotos, biblioteca e importação do Hevy (02/12/2026) */
+.grow{flex:1;min-width:0}
+.ex-th{width:56px;height:56px;border-radius:12px;object-fit:cover;background:var(--fill,rgba(128,128,128,.18));flex:none;display:block}
+.ex-th.sm{width:36px;height:36px;border-radius:9px}
+.ex-th.bad,.ex-pic.bad{visibility:hidden}
+.tr-thumb{padding:0;border:0;background:none;flex:none;cursor:pointer;border-radius:12px;line-height:0}
+.tr-top{display:flex;align-items:center;gap:10px}
+.tr-hn{flex:1;min-width:0}
+.item>.tr-thumb{align-self:center}
+.lib-row{display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:pointer}
+.lib-row .t{font-weight:600;overflow-wrap:anywhere}
+.lib-row .btn,.lib-row .badge{flex:none}
+.ex-pics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ex-pic{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:12px;background:var(--fill,rgba(128,128,128,.18))}
+.ex-steps{margin:0;padding-left:20px;display:grid;gap:8px;font-size:.92rem;line-height:1.4}
+.hv-ck{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 4px;color:var(--text);font-size:.95rem;cursor:pointer}
+.hv-ck input{margin:3px 0 0}
+.lib-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.lib-filters select{width:100%;min-width:0;margin:0;font-size:.85rem;padding-inline:10px}

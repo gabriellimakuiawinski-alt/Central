@@ -1,33 +1,33 @@
-// Treino: catálogo de exercícios, treinos por dia da semana, registro de séries e evolução da carga.
+// Treino: exercícios (com fotos da biblioteca), treinos por dia da semana, registro de séries, evolução da carga e importação do Hevy.
 import { C, M, rows, ins, upd, del, put, drop, today, weekday, WEEK, WEEK_FULL, num, nn, e, head, tabs, empty, lineChart, autoHabit, SVG, dayLabel } from './ctx.js';
+import { norm, parseHevy, planImport } from './hevy.js';
 
-const MUSCLES = ['Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Pernas', 'Glúteos', 'Panturrilha', 'Abdômen', 'Cardio', 'Corpo todo'];
-const EQUIP = ['Peso do corpo', 'Halter', 'Barra', 'Máquina', 'Polia', 'Elástico', 'Kettlebell', 'Esteira/bike', 'Outro'];
-// [nome, grupo, equipamento]
-const SEED = [
-  ['Supino reto', 'Peito', 'Barra'], ['Supino inclinado com halteres', 'Peito', 'Halter'], ['Supino declinado', 'Peito', 'Barra'], ['Crucifixo com halteres', 'Peito', 'Halter'],
-  ['Crossover na polia', 'Peito', 'Polia'], ['Flexão de braço', 'Peito', 'Peso do corpo'], ['Peck deck', 'Peito', 'Máquina'],
-  ['Puxada frontal', 'Costas', 'Polia'], ['Remada curvada', 'Costas', 'Barra'], ['Remada unilateral com halter', 'Costas', 'Halter'], ['Remada baixa', 'Costas', 'Polia'],
-  ['Barra fixa', 'Costas', 'Peso do corpo'], ['Levantamento terra', 'Costas', 'Barra'], ['Pulldown com braço estendido', 'Costas', 'Polia'],
-  ['Desenvolvimento com halteres', 'Ombros', 'Halter'], ['Desenvolvimento militar', 'Ombros', 'Barra'], ['Elevação lateral', 'Ombros', 'Halter'], ['Elevação frontal', 'Ombros', 'Halter'],
-  ['Crucifixo inverso', 'Ombros', 'Halter'], ['Encolhimento', 'Ombros', 'Halter'],
-  ['Rosca direta', 'Bíceps', 'Barra'], ['Rosca alternada', 'Bíceps', 'Halter'], ['Rosca martelo', 'Bíceps', 'Halter'], ['Rosca scott', 'Bíceps', 'Máquina'], ['Rosca na polia', 'Bíceps', 'Polia'],
-  ['Tríceps pulley', 'Tríceps', 'Polia'], ['Tríceps testa', 'Tríceps', 'Barra'], ['Tríceps francês', 'Tríceps', 'Halter'], ['Mergulho no banco', 'Tríceps', 'Peso do corpo'], ['Tríceps corda', 'Tríceps', 'Polia'],
-  ['Agachamento livre', 'Pernas', 'Barra'], ['Agachamento goblet', 'Pernas', 'Halter'], ['Leg press 45°', 'Pernas', 'Máquina'], ['Cadeira extensora', 'Pernas', 'Máquina'],
-  ['Mesa flexora', 'Pernas', 'Máquina'], ['Afundo', 'Pernas', 'Halter'], ['Stiff', 'Pernas', 'Barra'], ['Agachamento búlgaro', 'Pernas', 'Halter'],
-  ['Elevação pélvica', 'Glúteos', 'Barra'], ['Cadeira abdutora', 'Glúteos', 'Máquina'], ['Coice na polia', 'Glúteos', 'Polia'],
-  ['Panturrilha em pé', 'Panturrilha', 'Máquina'], ['Panturrilha sentado', 'Panturrilha', 'Máquina'],
-  ['Abdominal supra', 'Abdômen', 'Peso do corpo'], ['Prancha', 'Abdômen', 'Peso do corpo'], ['Elevação de pernas', 'Abdômen', 'Peso do corpo'], ['Abdominal na polia', 'Abdômen', 'Polia'], ['Abdominal bicicleta', 'Abdômen', 'Peso do corpo'],
-  ['Esteira', 'Cardio', 'Esteira/bike'], ['Bicicleta ergométrica', 'Cardio', 'Esteira/bike'], ['Pular corda', 'Cardio', 'Outro'], ['Burpee', 'Corpo todo', 'Peso do corpo'], ['Kettlebell swing', 'Corpo todo', 'Kettlebell'],
-];
+const MUSCLES = ['Peito', 'Costas', 'Ombros', 'Trapézio', 'Bíceps', 'Tríceps', 'Antebraço', 'Pernas', 'Glúteos', 'Panturrilha', 'Abdômen', 'Cardio', 'Corpo todo'];
+const EQUIP = ['Peso do corpo', 'Halter', 'Barra', 'Barra W', 'Máquina', 'Polia', 'Elástico', 'Kettlebell', 'Bola suíça', 'Bola medicinal', 'Rolo de espuma', 'Esteira/bike', 'Outro'];
+const TIPOS = ['Força', 'Alongamento', 'Cardio', 'Pliometria', 'Powerlifting', 'Levantamento olímpico', 'Strongman'];
+// Fotos: free-exercise-db (domínio público). Duas fotos por exercício: 0.jpg (início) e 1.jpg (fim).
+const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const img = (id, n = 0, cls = 'ex-th') => `<img class="${cls}" src="${e(IMG + encodeURIComponent(id) + '/' + n + '.jpg')}" alt="" ${cls === 'ex-pic' ? '' : 'loading="lazy" '} decoding="async" referrerpolicy="no-referrer">`;
+// foto que não carrega some, sem deixar ícone quebrado (não dá para usar onerror inline por causa da CSP)
+document.addEventListener('error', (ev) => { const t = ev.target; if (t?.classList?.contains('ex-th') || t?.classList?.contains('ex-pic')) t.classList.add('bad'); }, true);
 
-const T = { tab: 'hoje', fMuscle: '', fEquip: '', q: '', evoEx: '', day: null };
+const T = { tab: 'hoje', fMuscle: '', fEquip: '', q: '', evoEx: '', day: null, lq: '', lg: '', le: '', lt: '', lshow: 40 };
 const exOf = (id) => M.exercises.find((x) => x.id === id);
 const itemsOf = (wid) => M.workoutItems.filter((i) => i.workout_id === wid).sort((a, b) => a.position - b.position);
 const todayWorkouts = () => M.workouts.filter((w) => (w.weekdays || []).includes(weekday()));
 
+// Biblioteca em português (carrega só quando precisa: é um arquivo grande)
+let LIB = null;
+async function lib() {
+  if (LIB) return LIB;
+  const m = await import('./catalogo.js');
+  const cat = m.CAT.slice().sort((a, b) => a[1].localeCompare(b[1], 'pt'));
+  LIB = { CAT: cat, PASSOS: m.PASSOS, byId: new Map(cat.map((r) => [r[0], r])), idx: cat.map((r) => norm([r[1], r[2], r[3].join(' '), r[5], r[7]].join(' '))) };
+  return LIB;
+}
+
 export const mod = {
-  id: 'treino', name: 'Treino', group: 'Núcleo', desc: 'Exercícios, treinos do dia e evolução da carga',
+  id: 'treino', name: 'Treino', group: 'Núcleo', desc: 'Exercícios com foto, treinos do dia e evolução da carga',
   icon: '<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',
   async load() {
     [M.exercises, M.workouts, M.workoutItems, M.workoutLogs] = await Promise.all([
@@ -38,12 +38,13 @@ export const mod = {
   view() {
     const right = `<button class="btn primary" data-action="tr-new-workout">+ Treino</button>`;
     let body;
-    if (!M.exercises.length) body = `<div class="card stack"><p style="margin:0">Seu catálogo de exercícios está vazio.</p><button class="btn primary" data-action="tr-seed">Carregar ${SEED.length} exercícios básicos</button><button class="btn" data-action="tr-new-ex">Cadastrar um exercício</button></div>`;
+    if (T.tab === 'biblioteca') body = vLibrary();
+    else if (!M.exercises.length) body = `<div class="card stack"><p style="margin:0">Você ainda não tem exercícios.</p><button class="btn primary" data-action="tr-go-lib">Abrir a biblioteca (mais de 800 exercícios com foto)</button><button class="btn" data-action="tr-hevy">Importar treinos do Hevy</button><button class="btn" data-action="tr-new-ex">Cadastrar um exercício</button></div>`;
     else if (T.tab === 'treinos') body = vWorkouts();
     else if (T.tab === 'catalogo') body = vCatalog();
     else if (T.tab === 'evolucao') body = vEvolution();
     else body = vToday();
-    return head('Treino', right) + tabs(T.tab, [['hoje', 'Hoje'], ['treinos', 'Treinos'], ['catalogo', 'Catálogo'], ['evolucao', 'Evolução']], 'tr-tab') + `<div class="mod-body">${body}</div>`;
+    return head('Treino', right) + tabs(T.tab, [['hoje', 'Hoje'], ['treinos', 'Treinos'], ['catalogo', 'Exercícios'], ['biblioteca', 'Biblioteca'], ['evolucao', 'Evolução']], 'tr-tab') + `<div class="mod-body">${body}</div>`;
   },
   dash() {
     const ws = todayWorkouts();
@@ -81,7 +82,8 @@ function vToday() {
       const last = lastLogs(ex.id);
       const prev = last && last.day !== day ? last.sets : null;
       return `<form class="tr-ex" data-form="tr-log"><input type="hidden" name="exercise_id" value="${ex.id}"><input type="hidden" name="workout_id" value="${w.id}"><input type="hidden" name="day" value="${day}">
-        <div class="row between"><div><b>${e(ex.name)}</b> <span class="muted small">${it.sets}×${e(it.reps)}</span></div>${ex.video_url ? `<a class="small" target="_blank" rel="noopener noreferrer" href="${e(C.safeUrl(ex.video_url))}">vídeo</a>` : ''}</div>
+        <div class="tr-top">${ex.catalog_id ? `<button type="button" class="tr-thumb" data-action="tr-info" data-id="${ex.id}" aria-label="Ver fotos de ${e(ex.name)}">${img(ex.catalog_id)}</button>` : ''}
+          <div class="tr-hn"><b>${e(ex.name)}</b> <span class="muted small">${it.sets}×${e(it.reps)}</span></div>${ex.video_url ? `<a class="small" target="_blank" rel="noopener noreferrer" href="${e(C.safeUrl(ex.video_url))}">vídeo</a>` : ''}</div>
         ${prev ? `<div class="small muted">Última vez: ${prev.map((s) => `${s.weight_kg ?? '–'}kg×${s.reps ?? '–'}`).join(' · ')}</div>` : ''}
         ${done.length ? `<div class="small pos">Feito: ${done.sort((a, b) => a.set_no - b.set_no).map((s) => `${s.weight_kg ?? '–'}kg×${s.reps ?? '–'}`).join(' · ')} <button type="button" class="link" data-action="tr-undo" data-ex="${ex.id}" data-day="${day}">desfazer</button></div>` : `
         <div class="tr-sets">${Array.from({ length: it.sets }, (_, i) => `<div class="tr-set"><span class="muted small">${i + 1}ª</span><input name="w${i}" inputmode="decimal" placeholder="kg" value="${e(prev?.[i]?.weight_kg ?? '')}" aria-label="Carga da série ${i + 1}"><input name="r${i}" inputmode="numeric" placeholder="reps" value="${e(prev?.[i]?.reps ?? String(it.reps).replace(/\D.*/, ''))}" aria-label="Repetições da série ${i + 1}"></div>`).join('')}</div>
@@ -98,9 +100,47 @@ function vCatalog() {
     <input type="search" placeholder="Buscar exercício" value="${e(T.q)}" data-action-change="tr-q" style="flex:1;min-width:160px">
     <select data-action-change="tr-muscle" aria-label="Grupo muscular"><option value="">Todos os grupos</option>${MUSCLES.map((m) => `<option ${T.fMuscle === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
     <select data-action-change="tr-equip" aria-label="Equipamento"><option value="">Todo equipamento</option>${EQUIP.map((m) => `<option ${T.fEquip === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
-    <button class="btn primary" data-action="tr-new-ex">+ Exercício</button></div>
-  <div class="stack">${list.map((x) => `<div class="card item"><div><div class="t">${e(x.name)}</div><div class="small muted">${e(x.muscle)}${x.equipment ? ' · ' + e(x.equipment) : ''}${x.notes ? ' · ' + e(x.notes) : ''}</div></div><button class="btn sm" data-action="tr-edit-ex" data-id="${x.id}">Editar</button></div>`).join('') || empty('Nada encontrado.')}</div>`;
+    <button class="btn primary" data-action="tr-new-ex">+ Exercício</button><button class="btn" data-action="tr-hevy">Importar do Hevy</button></div>
+  <div class="stack">${list.map((x) => `<div class="card item">${x.catalog_id ? `<button type="button" class="tr-thumb" data-action="tr-info" data-id="${x.id}" aria-label="Ver fotos de ${e(x.name)}">${img(x.catalog_id)}</button>` : ''}<div class="grow"><div class="t">${e(x.name)}</div><div class="small muted">${e(x.muscle)}${x.equipment ? ' · ' + e(x.equipment) : ''}${x.notes ? ' · ' + e(x.notes) : ''}</div></div><button class="btn sm" data-action="tr-edit-ex" data-id="${x.id}">Editar</button></div>`).join('') || empty('Nada encontrado.')}</div>`;
 }
+
+// ---------- biblioteca ----------
+function libFiltered() {
+  const words = norm(T.lq).split(' ').filter(Boolean);
+  return LIB.CAT.filter((r, i) => (!T.lg || r[2] === T.lg) && (!T.le || r[5] === T.le) && (!T.lt || r[7] === T.lt) && words.every((w) => LIB.idx[i].includes(w)));
+}
+function libRows() {
+  const all = libFiltered(), mine = new Set(M.exercises.map((x) => x.catalog_id).filter(Boolean)), part = all.slice(0, T.lshow);
+  return `<div class="small muted" style="margin:2px 2px 8px">${all.length} exercício${all.length === 1 ? '' : 's'}</div>
+    <div class="stack">${part.map((r) => `<div class="card lib-row" data-action="tr-lib-open" data-id="${e(r[0])}">${r[8] ? img(r[0]) : '<span class="ex-th"></span>'}
+      <div class="grow"><div class="t">${e(r[1])}</div><div class="small muted">${e(r[3][0] || r[2])} · ${e(r[5])}</div></div>
+      ${mine.has(r[0]) ? '<span class="badge">Adicionado</span>' : `<button class="btn sm" data-action="tr-lib-add" data-id="${e(r[0])}">Adicionar</button>`}</div>`).join('')}</div>
+    ${all.length > part.length ? '<button class="btn block" data-action="tr-lib-more" style="margin-top:10px">Mostrar mais</button>' : ''}${all.length ? '' : empty('Nada encontrado. Tente outra palavra, como “supino”, “polia” ou “ombro”.')}`;
+}
+function vLibrary() {
+  if (!LIB) { lib().then(() => { if (T.tab === 'biblioteca') C.route(); }).catch(() => {}); return empty('Carregando a biblioteca…'); }
+  return `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+    <input type="search" placeholder="Buscar na biblioteca (ex.: supino, polia, ombro)" value="${e(T.lq)}" data-action-input="tr-lib-q" style="flex:1 1 100%" aria-label="Buscar na biblioteca">
+    <div class="lib-filters"><select data-action-change="tr-lg" aria-label="Grupo muscular"><option value="">Grupo</option>${MUSCLES.map((m) => `<option ${T.lg === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+    <select data-action-change="tr-le" aria-label="Equipamento"><option value="">Equipamento</option>${EQUIP.map((m) => `<option ${T.le === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+    <select data-action-change="tr-lt" aria-label="Tipo"><option value="">Tipo</option>${TIPOS.map((m) => `<option ${T.lt === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>
+  <div id="lib-list">${libRows()}</div>
+  <p class="small muted" style="margin-top:14px">Fotos e lista de exercícios: free-exercise-db (domínio público). Nomes e textos em português feitos para a Central.</p>`;
+}
+// janela com fotos, músculos e passo a passo. r = linha da biblioteca; ex = exercício seu (se já existe)
+function detailHTML(r, ex) {
+  const [id, , grupo, prim, sec, equip, nivel, cat, ni] = r;
+  const steps = LIB.PASSOS[id];
+  return `<div class="stack">
+    ${ni ? `<div class="ex-pics">${img(id, 0, 'ex-pic')}${ni > 1 ? img(id, 1, 'ex-pic') : ''}</div>` : ''}
+    <div class="row" style="flex-wrap:wrap;gap:6px"><span class="badge">${e(grupo)}</span><span class="badge">${e(equip)}</span><span class="badge">${e(nivel)}</span><span class="badge">${e(cat)}</span></div>
+    <div class="small"><b>Músculos principais:</b> ${prim.length ? e(prim.join(', ')) : '—'}</div>
+    ${sec.length ? `<div class="small"><b>Músculos auxiliares:</b> ${e(sec.join(', '))}</div>` : ''}
+    ${steps ? `<div><div class="small muted" style="margin-bottom:4px">Como fazer</div><ol class="ex-steps">${steps.map((s) => `<li>${e(s)}</li>`).join('')}</ol></div>` : ''}
+    ${ex?.notes ? `<div class="small"><b>Suas observações:</b> ${e(ex.notes)}</div>` : ''}
+    ${ex ? `<button class="btn" data-action="tr-edit-ex" data-id="${ex.id}">Editar exercício</button>` : `<button class="btn primary" data-action="tr-lib-add" data-id="${e(id)}" data-close="1">Adicionar aos meus exercícios</button>`}</div>`;
+}
+
 function vEvolution() {
   const used = [...new Set(M.workoutLogs.map((l) => l.exercise_id))].map(exOf).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   if (!used.length) return empty('Registre um treino para ver a evolução da carga.');
@@ -115,7 +155,7 @@ function vEvolution() {
 }
 
 function formEx(x = {}) {
-  return `<form data-form="tr-ex" class="stack"><input type="hidden" name="id" value="${e(x.id || '')}">
+  return `<form data-form="tr-ex" class="stack"><input type="hidden" name="id" value="${e(x.id || '')}"><input type="hidden" name="catalog_id" value="${e(x.catalog_id || '')}">
     <label>Nome*<input name="name" required maxlength="120" value="${e(x.name || '')}"></label>
     <div class="two"><label>Grupo muscular<select name="muscle">${MUSCLES.map((m) => `<option ${x.muscle === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
     <label>Equipamento<select name="equipment">${EQUIP.map((m) => `<option ${x.equipment === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>
@@ -129,20 +169,103 @@ function formWorkout(w = {}) {
     <label>Nome*<input name="name" required maxlength="80" value="${e(w.name || '')}" placeholder="Ex.: Treino A — Peito e tríceps"></label>
     <div><div class="small muted" style="margin-bottom:6px">Dias da semana</div><div class="row wd">${WEEK.map((n, i) => `<label class="chip"><input type="checkbox" name="wd${i}" ${(w.weekdays || []).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</div></div>
     <div class="small muted">Exercícios</div>
-    <div class="stack">${items.map((it, k) => `<div class="tr-item"><span>${e(exOf(it.exercise_id)?.name || '?')}</span>
+    <div class="stack">${items.map((it, k) => { const ex = exOf(it.exercise_id); return `<div class="tr-item">${ex?.catalog_id ? img(ex.catalog_id, 0, 'ex-th sm') : ''}<span>${e(ex?.name || '?')}</span>
       <input name="sets_${it.id}" inputmode="numeric" value="${it.sets}" aria-label="Séries" title="Séries"> × <input name="reps_${it.id}" value="${e(it.reps)}" aria-label="Repetições" title="Repetições">
-      <button type="button" class="iconbtn sm" data-action="tr-move" data-id="${it.id}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Subir">↑</button><button type="button" class="iconbtn sm" data-action="tr-rm-item" data-id="${it.id}" aria-label="Remover">✕</button></div>`).join('') || '<div class="muted small">Salve o treino e depois adicione exercícios.</div>'}</div>
-    ${w.id ? `<div class="row"><select name="add_ex" data-action-change="tr-add" style="flex:1" aria-label="Adicionar exercício"><option value="">+ adicionar exercício…</option>${[...new Set(M.exercises.map((x) => x.muscle))].map((m) => `<optgroup label="${e(m)}">${M.exercises.filter((x) => x.muscle === m).map((x) => `<option value="${x.id}">${e(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>` : ''}
+      <button type="button" class="iconbtn sm" data-action="tr-move" data-id="${it.id}" data-d="-1" ${k ? '' : 'disabled'} aria-label="Subir">↑</button><button type="button" class="iconbtn sm" data-action="tr-rm-item" data-id="${it.id}" aria-label="Remover">✕</button></div>`; }).join('') || '<div class="muted small">Salve o treino e depois adicione exercícios.</div>'}</div>
+    ${w.id ? `<div class="row"><select name="add_ex" data-action-change="tr-add" style="flex:1" aria-label="Adicionar exercício"><option value="">+ adicionar exercício…</option>${[...new Set(M.exercises.map((x) => x.muscle))].map((m) => `<optgroup label="${e(m)}">${M.exercises.filter((x) => x.muscle === m).map((x) => `<option value="${x.id}">${e(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+    <button type="button" class="btn" data-action="tr-go-lib">Não achou? Procurar na biblioteca</button>` : ''}
     <div class="row"><button class="btn primary">Salvar</button>${w.id ? `<button type="button" class="btn danger" data-action="tr-del-workout" data-id="${w.id}">Excluir treino</button>` : ''}</div></form>`;
 }
 
+// ---------- importar do Hevy ----------
+let HV = null; // { parsed, plan } do arquivo escolhido
+const fmtDay = (d) => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+function hevyModal() {
+  HV = null;
+  C.openModal('Importar treinos do Hevy', `<div class="stack">
+    <p class="small muted" style="margin:0">No Hevy: <b>Perfil → Configurações → Exportar e importar dados → Exportar → Exportar treinos</b>. Depois escolha aqui o arquivo .csv que o app gerou. Nada sai do seu aparelho além do que já vai para o seu banco.</p>
+    <label class="btn" style="text-align:center;cursor:pointer">Escolher o arquivo .csv<input type="file" accept=".csv,text/csv" data-action-change="tr-hevy-file" hidden></label>
+    <div id="hv-out"></div></div>`);
+}
+function hevyPreview(plan) {
+  const s = plan.stats;
+  return `<form data-form="tr-hevy-go" class="stack">
+    <div class="card stack" style="background:var(--fill)">
+      <div><b>${s.sessions}</b> treinos · <b>${s.sets}</b> séries · de ${fmtDay(s.from)} a ${fmtDay(s.to)}</div>
+      <div class="small">Exercícios: <b>${s.existing}</b> já existem, <b>${s.create}</b> serão criados${s.create ? ` (${s.withPhoto} com foto da biblioteca${s.noPhoto.length ? `, ${s.noPhoto.length} sem foto` : ''})` : ''}.</div>
+      ${s.noPhoto.length ? `<div class="small muted">Sem foto: ${e(s.noPhoto.join(', '))}</div>` : ''}
+      <div class="small muted">Séries que já estão na Central (mesmo exercício, dia e número da série) são puladas, então dá para importar de novo sem duplicar. Carga 0 kg entra como vazia.</div></div>
+    ${plan.workouts.length ? `<div><div class="small muted" style="margin-bottom:6px">Criar também estes treinos (o modelo usa a vez mais completa em que você o fez):</div>
+      ${plan.workouts.map((w, i) => `<label class="hv-ck"><input type="checkbox" name="wk${i}" ${w.recent && !w.exists ? 'checked' : ''} ${w.exists ? 'disabled' : ''}><span>${e(w.title)} <em class="muted small">· ${w.count}× · último em ${fmtDay(w.last)}${w.weekdays.length ? ' · ' + WEEK_FULL[w.weekdays[0]] : ''}${w.exists ? ' · já existe' : ''}</em></span></label>`).join('')}</div>` : ''}
+    <button class="btn primary">Importar</button></form>`;
+}
+async function runHevyImport(d) {
+  const { parsed, plan } = HV;
+  const idOf = new Map();
+  const toCreate = [];
+  for (const [nm, r] of plan.resolved) {
+    if (r.ex) { idOf.set(nm, r.ex.id); if (r.link) put(M.exercises, await upd('exercises', r.ex.id, { catalog_id: r.link })); }
+    else toCreate.push([nm, r.create]);
+  }
+  if (toCreate.length) {
+    const made = await ins('exercises', toCreate.map(([, c]) => c));
+    const byName = new Map(made.map((x) => [x.name, x]));
+    for (const [nm, c] of toCreate) { const row = byName.get(c.name); if (row) { idOf.set(nm, row.id); put(M.exercises, row); } }
+  }
+  const wid = new Map();
+  let nWorkouts = 0;
+  for (const [i, w] of plan.workouts.entries()) {
+    if (!d['wk' + i] || w.exists) continue;
+    const row = await ins('workouts', { name: w.title.slice(0, 80), weekdays: w.weekdays });
+    wid.set(norm(w.title), row.id); nWorkouts++;
+    const items = w.items.filter((x) => idOf.has(x.name)).map((x, k) => ({ workout_id: row.id, exercise_id: idOf.get(x.name), sets: x.sets, reps: String(x.reps).slice(0, 20), position: k }));
+    if (items.length) await ins('workout_items', items);
+  }
+  const have = new Set(M.workoutLogs.map((l) => `${l.exercise_id}|${l.done_on}|${l.set_no}`));
+  const out = [];
+  for (const s of parsed.sessions) for (const ex of s.exercises) {
+    const exercise_id = idOf.get(ex.name); if (!exercise_id) continue;
+    for (const st of ex.sets) {
+      const k = `${exercise_id}|${s.day}|${st.n}`;
+      if (have.has(k)) continue;
+      have.add(k);
+      out.push({ exercise_id, workout_id: wid.get(norm(s.title)) || null, done_on: s.day, set_no: st.n, weight_kg: st.w, reps: st.r });
+    }
+  }
+  for (let i = 0; i < out.length; i += 400) await ins('workout_logs', out.slice(i, i + 400));
+  await mod.load(); // recarrega já na ordem certa (mais recente primeiro)
+  return { sets: out.length, skipped: plan.stats.sets - out.length, created: toCreate.length, workouts: nWorkouts };
+}
+
 export const actions = {
-  'tr-tab': (el) => { T.tab = el.dataset.t; C.route(); },
-  'tr-seed': () => C.guard(async () => {
-    const r = await ins('exercises', SEED.map(([name, muscle, equipment]) => ({ name, muscle, equipment })));
-    M.exercises = [...r, ...M.exercises].sort((a, b) => a.name.localeCompare(b.name));
-    C.toast(`${r.length} exercícios adicionados`); C.route();
+  'tr-tab': async (el) => { T.tab = el.dataset.t; if (T.tab === 'biblioteca') await lib(); C.route(); },
+  'tr-go-lib': async () => { await lib(); T.tab = 'biblioteca'; C.closeModal(); C.route(); },
+  'tr-lib-more': () => { T.lshow += 40; const box = document.getElementById('lib-list'); if (box) box.innerHTML = libRows(); },
+  'tr-lib-open': async (el) => {
+    await lib();
+    const r = LIB.byId.get(el.dataset.id); if (!r) return;
+    C.openModal(r[1], detailHTML(r, M.exercises.find((x) => x.catalog_id === r[0])));
+  },
+  'tr-lib-add': (el) => C.guard(async () => {
+    await lib();
+    const r = LIB.byId.get(el.dataset.id); if (!r) return;
+    if (M.exercises.some((x) => x.catalog_id === r[0])) { C.toast('Esse exercício já está na sua lista'); return; }
+    const row = await ins('exercises', { name: r[1], muscle: r[2], equipment: r[5], catalog_id: r[0] });
+    put(M.exercises, row); M.exercises.sort((a, b) => a.name.localeCompare(b.name));
+    if (el.dataset.close) C.closeModal();
+    C.toast('Adicionado: ' + r[1]);
+    const box = document.getElementById('lib-list');
+    if (box && T.tab === 'biblioteca') box.innerHTML = libRows(); else C.route();
   }),
+  'tr-info': async (el) => {
+    const ex = exOf(el.dataset.id); if (!ex) return;
+    if (!ex.catalog_id) return C.openModal(ex.name, formEx(ex));
+    await lib();
+    const r = LIB.byId.get(ex.catalog_id);
+    if (!r) return C.openModal(ex.name, formEx(ex));
+    C.openModal(ex.name, detailHTML(r, ex));
+  },
+  'tr-hevy': () => hevyModal(),
   'tr-new-ex': () => C.openModal('Novo exercício', formEx()),
   'tr-edit-ex': (el) => C.openModal('Editar exercício', formEx(exOf(el.dataset.id))),
   'tr-del-ex': (el) => C.guard(async () => {
@@ -182,17 +305,55 @@ export function onChange(el) {
   if (k === 'tr-q') { T.q = el.value; C.route(); return true; }
   if (k === 'tr-muscle') { T.fMuscle = el.value; C.route(); return true; }
   if (k === 'tr-equip') { T.fEquip = el.value; C.route(); return true; }
+  if (k === 'tr-lg') { T.lg = el.value; T.lshow = 40; C.route(); return true; }
+  if (k === 'tr-le') { T.le = el.value; T.lshow = 40; C.route(); return true; }
+  if (k === 'tr-lt') { T.lt = el.value; T.lshow = 40; C.route(); return true; }
   if (k === 'tr-evo') { T.evoEx = el.value; C.route(); return true; }
   if (k === 'tr-add') { if (el.value) el.form.requestSubmit(); return true; }
   if (k === 'tr-extra') { T.extra = el.value || null; C.route(); return true; }
+  if (k === 'tr-hevy-file') {
+    const f = el.files?.[0]; el.value = '';
+    if (!f) return true;
+    C.guard(async () => {
+      const out = document.getElementById('hv-out');
+      if (out) out.innerHTML = '<div class="muted small">Lendo o arquivo…</div>';
+      try {
+        const parsed = parseHevy(await f.text());
+        const { CAT } = await lib();
+        const plan = planImport(parsed, { exercises: M.exercises, workouts: M.workouts, cat: CAT, today: today() });
+        HV = { parsed, plan };
+        if (out) out.innerHTML = hevyPreview(plan);
+      } catch (err) {
+        HV = null;
+        if (out) out.innerHTML = `<div class="card" style="background:var(--fill)"><b>Não consegui ler o arquivo.</b><div class="small muted">${e(err.message || String(err))}</div></div>`;
+      }
+    });
+    return true;
+  }
   return false;
+}
+// busca na biblioteca enquanto digita, sem perder o foco do campo
+export function onInput(el) {
+  if (el.dataset.actionInput !== 'tr-lib-q') return false;
+  T.lq = el.value; T.lshow = 40;
+  const box = document.getElementById('lib-list');
+  if (box && LIB) box.innerHTML = libRows();
+  return true;
 }
 export const forms = {
   'tr-ex': async (f, d) => {
     const obj = { name: d.name.trim(), muscle: d.muscle, equipment: d.equipment || null, video_url: nn(d.video_url), notes: nn(d.notes) };
+    if (d.catalog_id) obj.catalog_id = d.catalog_id;
     const row = d.id ? await upd('exercises', d.id, obj) : await ins('exercises', obj);
     put(M.exercises, row); M.exercises.sort((a, b) => a.name.localeCompare(b.name));
     C.closeModal(); C.toast('Exercício salvo'); C.route();
+  },
+  'tr-hevy-go': async (f, d) => {
+    if (!HV) throw new Error('Escolha o arquivo primeiro.');
+    C.toast('Importando… pode levar alguns segundos');
+    const r = await runHevyImport(d);
+    HV = null; C.closeModal(); C.route();
+    C.toast(`Importado: ${r.sets} séries${r.skipped ? ` (${r.skipped} já existiam)` : ''}, ${r.created} exercícios novos${r.workouts ? `, ${r.workouts} treinos` : ''}`);
   },
   'tr-workout': async (f, d) => {
     const weekdays = WEEK.map((_, i) => (d['wd' + i] ? i : -1)).filter((i) => i >= 0);
