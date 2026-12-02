@@ -69,22 +69,29 @@ function toast(msg, err = false) {
   if (err) d.className = 'err';
   d.textContent = msg;
   t.appendChild(d);
-  setTimeout(() => d.remove(), err ? 5000 : 2800);
+  const life = err ? 5000 : 2800;
+  setTimeout(() => d.classList.add('out'), life - 300); // sai com animação
+  setTimeout(() => d.remove(), life);
 }
-let modalResolver = null;
+let modalResolver = null, modalGen = 0;
 function openModal(title, body) {
   const m = $('#modal');
+  modalGen++;
+  m.classList.remove('out');
   m.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><header><h3>${esc(title)}</h3><button class="icon" data-action="close-modal" aria-label="Fechar">✕</button></header><div>${body}</div></div>`;
   m.hidden = false;
   document.body.classList.add('noscroll');
   m.querySelector('input:not([type=hidden]),select,textarea')?.focus();
 }
 function closeModal(val = null) {
-  $('#modal').hidden = true;
-  $('#modal').innerHTML = '';
+  const m = $('#modal');
   document.body.classList.remove('noscroll');
   const r = modalResolver;
   modalResolver = null;
+  const animate = !m.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'calm';
+  const gen = ++modalGen;
+  const finish = () => { if (gen !== modalGen) return; m.hidden = true; m.innerHTML = ''; m.classList.remove('out'); };
+  if (animate) { m.classList.add('out'); setTimeout(finish, 240); } else finish(); // a janela some com animação; se outra abrir logo em seguida, ela não é apagada
   r?.(val);
 }
 function askModal(title, body) {
@@ -315,9 +322,7 @@ async function freshAuth() {
   try { await V.openWithPassword(S.vaultRow, r.pw); S.lastAuthAt = Date.now(); return true; } catch { toast('Senha incorreta', true); return false; }
 }
 
-/* barra de baixo encolhe ao rolar para baixo e volta ao subir */
-let lastY = 0;
-addEventListener('scroll', () => { const y = scrollY; document.body.classList.toggle('nav-min', y > 120 && y > lastY + 4 ? true : y < lastY - 4 ? false : document.body.classList.contains('nav-min')); lastY = y; }, { passive: true });
+/* a barra de baixo compacta ao rolar (nav-min), a barra de progresso e o voltar ao topo ficam no anim.js */
 /* auto-bloqueio */
 let idleTimer, hiddenAt = 0;
 const bump = () => { clearTimeout(idleTimer); if (S.dk) idleTimer = setTimeout(lock, 5 * 60 * 1000); };
@@ -485,7 +490,7 @@ function route() {
   const tab = view.querySelector('.dash-tabs a.on'); if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - 16;
   afterRender(view);
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => (window.centralNav ? window.centralNav(route) : route())); // centralNav (anim.js) faz a transição entre telas
 
 /* ============ painel ============ */
 function periodStart(p) {
