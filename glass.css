@@ -1,40 +1,39 @@
 /* =========================================================================
    Central — Liquid Glass (02/12/2026)
    Carregado DEPOIS do minimal.css. Visual inspirado no iOS/macOS novo:
-   fundo com cores suaves, superfícies de vidro translúcido com borda de luz,
-   cantos bem arredondados, barra de abas flutuante e um botão grande da IA.
+   fundo liso com três círculos de cor (sem gradiente), superfícies de vidro translúcido
+   com borda de luz, cantos bem arredondados, barra de abas flutuante em pílula e,
+   no Início, o botão redondo da IA com seis bolhas em órbita (desenho aprovado em 02/12/2026).
    Para voltar ao visual anterior, basta tirar o <link> do glass.css no index.html.
    ========================================================================= */
 
 /* ---------- tokens ---------- */
 html[data-style][data-mode="dark"]{
-  --bg:#0a0b1e;--text:#fff;--strong:#fff;--muted:rgba(235,235,255,.62);
-  --surface:rgba(255,255,255,.09);--surface2:rgba(255,255,255,.15);--fill:rgba(255,255,255,.12);
+  --bg:#0C0F15;--text:#fff;--strong:#fff;--muted:rgba(255,255,255,.74);
+  --surface:rgba(255,255,255,.1);--surface2:rgba(255,255,255,.16);--fill:rgba(255,255,255,.12);
   --sep:rgba(255,255,255,.14);--hair:rgba(255,255,255,.1);--track:rgba(255,255,255,.18);
-  --accent:#0a84ff;--accent-ink:#fff;
-  --gl-bg:rgba(255,255,255,.08);--gl-bg2:rgba(255,255,255,.14);--gl-line:rgba(255,255,255,.2);
-  --gl-hi:rgba(255,255,255,.38);--gl-shadow:rgba(0,0,10,.35);
-  --b1:#1f4fd0;--b2:#4a2fa8;--b3:#4a2fa8;--b4:#1f4fd0;
+  --accent:#7459D9;--accent-ink:#fff;--link:#C9BEFF;
+  --gl-bg:rgba(255,255,255,.1);--gl-bg2:rgba(255,255,255,.17);--gl-line:rgba(255,255,255,.24);
+  --gl-hi:rgba(255,255,255,.38);--gl-shadow:rgba(0,0,0,.3);
+  --c1:#2B2342;--c2:#1D2740;--c3:#3B2A22;
 }
 html[data-style][data-mode="light"]{
-  --bg:#e8edfa;--text:#14142b;--strong:#0c0c20;--muted:rgba(20,20,43,.58);
+  --bg:#eef0f7;--text:#14142b;--strong:#0c0c20;--muted:rgba(20,20,43,.62);
   --surface:rgba(255,255,255,.55);--surface2:rgba(255,255,255,.8);--fill:rgba(70,70,120,.09);
   --sep:rgba(70,70,120,.13);--hair:rgba(70,70,120,.1);--track:rgba(70,70,120,.14);
-  --accent:#007aff;--accent-ink:#fff;
-  --gl-bg:rgba(255,255,255,.52);--gl-bg2:rgba(255,255,255,.78);--gl-line:rgba(255,255,255,.85);
+  --accent:#6246D6;--accent-ink:#fff;--link:#5436C4;
+  --gl-bg:rgba(255,255,255,.56);--gl-bg2:rgba(255,255,255,.8);--gl-line:rgba(255,255,255,.9);
   --gl-hi:rgba(255,255,255,.95);--gl-shadow:rgba(60,70,140,.18);
-  --b1:#a9c8ff;--b2:#d2c4ff;--b3:#d2c4ff;--b4:#a9c8ff;
+  --c1:#ddd5f5;--c2:#d4e0f7;--c3:#f3e0d2;
 }
-html{--r:22px;--r-sm:14px}
+html{--r:24px;--r-sm:16px}
 
-/* ---------- fundo: cores suaves atrás do vidro ---------- */
+/* ---------- fundo: três círculos lisos atrás do vidro (sem gradiente) ---------- */
 html{background:var(--bg)}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(70% 40% at 15% 0%,var(--b1) 0%,transparent 70%),
-    radial-gradient(70% 40% at 100% 100%,var(--b2) 0%,transparent 70%);
-  opacity:.55}
-[data-mode="light"] body::before{opacity:.45}
+html::before,body::before,body::after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%}
+html::before{top:-110px;left:-120px;width:340px;height:340px;background:var(--c1)}
+body::before{top:30%;right:-150px;width:300px;height:300px;background:var(--c2)}
+body::after{bottom:-120px;left:-130px;width:300px;height:300px;background:var(--c3)}
 
 /* ---------- vidro: receita comum ---------- */
 .card,.panel,.stat,.tile,.kpi,.sheet,.group,.sc,.wx-h,.msg.assistant,.hs,.timer,.focus-chip,.tabs,.h-search input,.hub-search input{
@@ -82,18 +81,29 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,v
 .sc-i{background:var(--accent)}
 
 /* ---------- barra de abas flutuante (pílula de vidro) ---------- */
-.nav,body.nav-min .nav{left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;border-radius:999px;
-  padding:7px 8px;background:var(--gl-bg);border:1px solid var(--gl-line);
-  -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
-  box-shadow:inset 0 1px 0 var(--gl-hi),0 14px 40px var(--gl-shadow)}
-.nav a,.nav a.on{border-radius:999px;padding:7px 0;color:var(--muted);transition:background .2s,color .2s}
-.nav a.on{color:var(--accent);background:var(--gl-bg2);box-shadow:inset 0 1px 0 var(--gl-hi)}
-main#view{padding-bottom:calc(var(--nav-h) + 56px + env(safe-area-inset-bottom))}
+.nav,body.nav-min .nav{left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;border-radius:34px;
+  height:68px;box-sizing:border-box;padding:0 6px;background:var(--gl-bg);border:1px solid var(--gl-line);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);
+  box-shadow:inset 0 1px 0 var(--gl-hi),inset 0 -1px 0 rgba(255,255,255,.08),0 16px 36px var(--gl-shadow)}
+.nav a,.nav a.on{height:56px;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;
+  color:var(--muted);transition:background .2s,color .2s}
+.nav a.on{color:var(--text);background:var(--gl-bg2);box-shadow:inset 0 1px 0 var(--gl-hi)}
+.nav a .nav-l,.nav a.on .nav-l{font-size:.69rem;font-weight:600}
+.nav a.on .nav-l{font-weight:700}
+.nav a svg,.nav a.on svg{width:22px;height:22px;stroke-width:1.9}
+@media(max-width:899.98px){
+  .nav,body.nav-min .nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center}
+  .nav .brand{display:none}
+  .nav a.locked::after,.nav a.on.locked::after{top:8px;right:calc(50% - 20px)}
+  main#view{padding-bottom:calc(68px + 52px + env(safe-area-inset-bottom))}
+}
 @media(min-width:900px){
   .nav,body.nav-min .nav{position:sticky;top:16px;height:calc(100vh - 32px);width:220px;max-width:none;margin:16px 0 16px 16px;border-radius:30px;padding:20px 12px;
     left:auto;right:auto;bottom:auto}
-  .nav a,.nav a.on{border-radius:14px;padding:9px 12px;color:var(--text)}
+  .nav a,.nav a.on{height:auto;flex-direction:row;justify-content:flex-start;gap:12px;border-radius:14px;padding:9px 12px;color:var(--text)}
+  .nav a .nav-l,.nav a.on .nav-l{font-size:.95rem}
   .nav a.on{background:var(--gl-bg2)}
+  .nav .brand{display:block}
 }
 
 /* ---------- Dashboard ---------- */
@@ -114,41 +124,105 @@ main#view{padding-bottom:calc(var(--nav-h) + 56px + env(safe-area-inset-bottom))
 .h-search input{border-radius:999px;height:44px;padding-left:40px}
 .h-search svg{left:15px;z-index:2;pointer-events:none}
 
-/* botão grande da IA */
-.ai-hero{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:128px;margin:0 0 18px;padding:20px 22px;text-align:left;cursor:pointer;
-  font:inherit;color:#fff;border-radius:32px;overflow:hidden;isolation:isolate;
-  background:color-mix(in srgb,var(--accent) 82%,transparent);
-  border:1px solid rgba(255,255,255,.4);
-  -webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -10px 30px rgba(255,255,255,.08),0 16px 40px color-mix(in srgb,var(--accent) 35%,transparent);
-  transition:transform .18s ease,box-shadow .18s ease}
-.ai-hero::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
-  background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 45%)}
-.ai-hero:active{transform:scale(.975)}
-.ai-orb{flex:none;position:relative;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(255,255,255,.28);border:1px solid rgba(255,255,255,.55);
-  box-shadow:inset 0 2px 3px rgba(255,255,255,.7),0 6px 20px rgba(0,0,0,.25)}
-.ai-orb svg{position:relative;z-index:1;width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-@media(prefers-reduced-motion:no-preference){.ai-orb svg{animation:gl-pulse 3.2s ease-in-out infinite}
-  @keyframes gl-pulse{50%{transform:scale(1.15);opacity:.8}}}
-.ai-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
-.ai-txt b{font-family:var(--f-head);font-size:1.5rem;font-weight:700;letter-spacing:-.02em;line-height:1.15}
-.ai-txt small{font-size:.92rem;opacity:.88;line-height:1.3;white-space:normal}
-.ai-go{margin-left:auto;flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.4)}
-.ai-go svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:380px){.ai-txt b{font-size:1.3rem}.ai-orb{width:58px;height:58px}}
-
 /* sem suporte a desfoque: vidro mais opaco para manter a leitura */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   html[data-style][data-mode="dark"]{--gl-bg:rgba(36,38,66,.92);--gl-bg2:rgba(52,54,90,.95)}
   html[data-style][data-mode="light"]{--gl-bg:rgba(255,255,255,.92);--gl-bg2:#fff}
 }
 
-/* botão da IA: mesmo visual grande mesmo com uma versão antiga do script em cache */
-.ai-main{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;width:100%;height:132px;margin:0 0 18px;padding:18px 22px;
-  border-radius:32px;overflow:hidden;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;text-align:left;color:#fff;
-  background:color-mix(in srgb,var(--accent) 82%,transparent);border:1px solid rgba(255,255,255,.4);
-  -webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);
-  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 16px 40px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .18s}
-.ai-main:active{transform:scale(.975);opacity:1}
-.ai-main svg{width:34px;height:34px;padding:9px;box-sizing:content-box;border-radius:50%;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.5)}
+/* ---------- Início: cabeçalho ---------- */
+.h-top h1{font-size:1.9rem;letter-spacing:-.025em;font-weight:700;line-height:1.1}
+.h-top .row{align-items:center;gap:10px}
+.h-top .iconbtn,.h-avatar{width:44px;height:44px;border-radius:50%}
+.h-top .h-avatar{display:grid;place-items:center;font-size:1.05rem;font-weight:650;color:var(--text);text-decoration:none;background:var(--gl-bg);border:1px solid var(--gl-line);
+  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);box-shadow:inset 0 1px 0 var(--gl-hi)}
+.h-avatar:active{transform:scale(.95)}
+.grp-h a,.hoje-h a,.link,p a{color:var(--link)}
+
+/* ---------- Início: botão da IA com as bolhas em órbita ---------- */
+.ob-tempo{--ob:#1B7F7A}.ob-agenda{--ob:#C0504A}.ob-noticias{--ob:#3E6FB0}.ob-projetos{--ob:#2F8048}.ob-lembretes{--ob:#9A6A12}.ob-alarme{--ob:#A63F78}
+.orbit{position:relative;height:380px;width:100%;max-width:390px;margin:0 auto 6px}
+.orbit-ring{position:absolute;left:calc(50% - 132px);top:58px;width:264px;height:264px;box-sizing:border-box;border-radius:50%;border:1px dashed rgba(127,127,160,.45)}
+.orbit button{font:inherit;margin:0;min-height:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.orbit button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.orbit button:active{transform:scale(.95)}
+.ob-pos{position:absolute;width:84px;height:84px}
+.ob-pos-tempo{left:calc(50% - 156px);top:82px}
+.ob-pos-agenda{left:calc(50% - 42px);top:16px}
+.ob-pos-noticias{left:calc(50% + 72px);top:82px}
+.ob-pos-projetos{left:calc(50% + 72px);top:214px}
+.ob-pos-lembretes{left:calc(50% - 42px);top:280px}
+.ob-pos-alarme{left:calc(50% - 156px);top:214px}
+.ob,.ai-big{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;color:#fff;padding:0;
+  border:1.5px solid rgba(255,255,255,.45);text-align:center}
+.ob{width:84px;height:84px;gap:1px;background:var(--ob);
+  box-shadow:0 12px 24px rgba(0,0,0,.4),inset 5px 7px 12px -6px rgba(255,255,255,.5),inset -5px -7px 12px -7px rgba(0,0,0,.35)}
+.ob svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ob-n{font-size:12px;font-weight:700;line-height:1.2}
+.ob-s{font-size:11px;font-weight:600;color:rgba(255,255,255,.92);line-height:1.2;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob-hl{position:absolute;top:8px;left:15px;width:30px;height:12px;border-radius:50%;background:rgba(255,255,255,.24);transform:rotate(-24deg);pointer-events:none}
+.ai-pos{position:absolute;left:calc(50% - 76px);top:114px;width:152px;height:152px}
+.orbit .ai-big{width:152px;height:152px;gap:6px;background:var(--accent);border-width:1.5px;font-size:16px;font-weight:700;letter-spacing:-.01em;
+  box-shadow:0 20px 44px rgba(20,10,60,.5),inset 9px 11px 20px -9px rgba(255,255,255,.62),inset -9px -11px 22px -9px rgba(0,0,0,.4)}
+.ai-big svg{width:46px;height:46px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ai-big .ob-hl{top:15px;left:30px;width:62px;height:26px;background:rgba(255,255,255,.28)}
+.ai-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.4);pointer-events:none;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .ai-pos{animation:gl-br 4s ease-in-out infinite alternate}
+  .ai-ring{animation:gl-ha 3.2s ease-out infinite}.ai-ring.r2{animation-delay:1.6s}
+  .ob-pos{animation:gl-fl 5s ease-in-out infinite alternate}
+  .ob-pos-tempo{animation-duration:5s;animation-delay:-1s}.ob-pos-agenda{animation-duration:6s;animation-delay:-3s}
+  .ob-pos-noticias{animation-duration:5.5s;animation-delay:-2s}.ob-pos-projetos{animation-duration:6.5s;animation-delay:-4s}
+  .ob-pos-lembretes{animation-duration:5s;animation-delay:-.5s}.ob-pos-alarme{animation-duration:6s;animation-delay:-5s}
+  @keyframes gl-fl{to{transform:translateY(-5px)}}
+  @keyframes gl-br{to{transform:scale(1.04)}}
+  @keyframes gl-ha{from{transform:scale(1);opacity:.4}to{transform:scale(1.3);opacity:0}}
+}
+
+/* ---------- Início: cartão "Hoje" ---------- */
+.hoje{border-radius:28px;padding:14px 18px 6px;display:flex;flex-direction:column;background:var(--gl-bg);border:1px solid var(--gl-line);
+  -webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);
+  box-shadow:inset 0 1px 0 var(--gl-hi),inset 0 -1px 0 rgba(255,255,255,.08),0 12px 30px var(--gl-shadow)}
+.hoje-h{display:flex;align-items:center;justify-content:space-between;min-height:30px}
+.hoje-h h2{margin:0;font-size:1.06rem;font-weight:650;letter-spacing:-.01em}
+.hoje-h a{font-size:.88rem;font-weight:600}
+.hj-row{width:100%;box-sizing:border-box;min-height:54px;display:flex;align-items:center;gap:14px;padding:0;margin:0;border:0;background:none;color:var(--text);text-align:left;font:inherit;cursor:pointer;border-radius:0;box-shadow:none}
+.hj-row+.hj-row{border-top:1px solid var(--sep)}
+.hj-row:focus-visible{outline:3px solid var(--text);outline-offset:-3px}
+.hj-ring{flex:none;width:26px;height:26px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;border:2px solid #A3ABB9;color:#fff}
+.hj-ring.on{background:var(--accent);border-color:var(--accent)}
+.hj-ring svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.hj-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.hj-title{font-size:1rem;font-weight:550}
+.hj-title.done{text-decoration:line-through;color:var(--muted)}
+.hj-w{font-size:.82rem;color:var(--muted)}
+.hj-w.late{color:var(--warn,#e8a23a);font-weight:600}
+.hj-empty{padding:14px 0 18px;color:var(--muted);font-size:.95rem}
+.hoje+.h-search{margin-top:14px}
+
+/* ---------- Início: janelinha ao tocar numa bolha ---------- */
+.peek{position:fixed;inset:0;z-index:55}
+.peek-bg{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;border-radius:0;background:rgba(5,8,14,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none;cursor:default}
+.peek-card{position:absolute;left:16px;right:16px;bottom:calc(100px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;box-sizing:border-box;border-radius:30px;padding:18px;
+  display:flex;align-items:center;gap:14px;color:var(--text);background:rgba(28,32,44,.82);border:1px solid var(--gl-line);
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 var(--gl-hi)}
+[data-mode="light"] .peek-card{background:rgba(255,255,255,.86);box-shadow:0 20px 50px rgba(60,70,140,.3),inset 0 1px 0 #fff}
+@media(min-width:900px){.peek-card{bottom:auto;top:50%;transform:translateY(-50%)}}
+.peek-v{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:1rem;font-weight:700;color:#fff;background:var(--ob);
+  border:1.5px solid rgba(255,255,255,.45);box-shadow:inset 5px 7px 12px -6px rgba(255,255,255,.5),inset -5px -7px 12px -7px rgba(0,0,0,.35)}
+.peek-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:.9rem;line-height:1.35;color:var(--muted)}
+.peek-m b{font-size:1.1rem;letter-spacing:-.01em;color:var(--text)}
+.peek-card .peek-go{align-self:flex-start;margin-top:4px;font-weight:650;font-size:.9rem;color:var(--link)}
+.peek-x{flex:none;align-self:flex-start;width:44px;height:44px;margin:-8px -8px 0 0;border:0;border-radius:50%;display:grid;place-items:center;background:none;color:var(--text);box-shadow:none;cursor:pointer}
+.peek-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+
+/* ---------- Painel da IA (abre ao tocar no botão grande) ---------- */
+.ai-sheet{gap:14px}
+.ai-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ai-chips .chip{min-height:44px;padding:0 16px;font-size:.88rem;font-weight:550;background:var(--fill);border:1px solid var(--gl-line);color:var(--text);cursor:pointer}
+.ai-in{display:flex;align-items:center;gap:8px;box-sizing:border-box;height:56px;padding:0 6px 0 18px;border-radius:28px;background:var(--fill);border:1px solid var(--gl-line)}
+.ai-in:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+.ai-in input{flex:1;min-width:0;height:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:1rem;color:var(--text)}
+.ai-in input:focus{box-shadow:none}
+.ai-send{flex:none;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--accent);color:#fff;cursor:pointer}
+.ai-send svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

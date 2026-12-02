@@ -65,6 +65,8 @@ function vSources() {
     <button class="btn primary">Adicionar</button></form>
   ${M.newsSources.length ? '' : '<button class="btn" data-action="nw-seed" style="margin-top:10px">Adicionar fontes sugeridas</button>'}`;
 }
+// resumo para a bolha do Início
+export const info = () => ({ count: N.items ? N.items.length : null, sources: (M.newsSources || []).length });
 export const actions = {
   'nw-tab': (el) => { N.tab = el.dataset.t; C.route(); },
   'nw-filter': (el) => { N.filter = el.dataset.s; C.route(); },

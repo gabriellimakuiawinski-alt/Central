@@ -42,19 +42,30 @@ async function send(text) {
   A.sending = false; C.route(); scrollChat();
 }
 const scrollChat = () => requestAnimationFrame(() => { const b = document.getElementById('chat-box'); if (b) b.scrollTop = b.scrollHeight; window.scrollTo(0, document.body.scrollHeight); });
+// Painel do Início: sugestões e campo de pergunta. Ao enviar, fecha o painel e a resposta aparece na conversa.
+const SHEET_QUICK = ['O que tenho hoje?', 'Qual meu treino de hoje?', 'O que vence esta semana?'];
+const sheetHTML = () => `<div class="ai-sheet stack">
+  <div class="ai-chips">${SHEET_QUICK.map((q) => `<button type="button" class="chip" data-action="ai-sheet-quick" data-q="${e(q)}">${e(q)}</button>`).join('')}</div>
+  <form class="ai-in" data-form="ai-sheet"><input name="message" maxlength="2000" placeholder="Escreva sua pergunta" aria-label="Sua pergunta" autocomplete="off" required><button class="ai-send" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
+  <button type="button" class="link small" data-action="ai-sheet-chat">Ver a conversa inteira</button></div>`;
+async function askFromSheet(text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  C.closeModal();
+  if (location.hash !== '#/m/assistente') { location.hash = '#/m/assistente'; await new Promise((r) => setTimeout(r, 150)); }
+  send(text);
+}
 const formSettings = (st) => `<form data-form="ai-settings" class="stack">
   <label>Limite de perguntas por 24 horas<input name="ai_daily_limit" type="number" min="0" max="500" value="${e(st.ai_daily_limit ?? 30)}"></label>
   <label class="switch"><input type="checkbox" name="ai_include_money" ${st.ai_include_money ? 'checked' : ''}><span>Sempre incluir finanças e clientes</span></label>
   <p class="small muted" style="margin:0">O teto de gasto em dinheiro fica no painel da API (console.anthropic.com > Billing > Limits). Defina um valor baixo, por exemplo US$ 5 por mês.</p>
   <div class="row"><button class="btn primary">Salvar</button><button type="button" class="btn danger" data-action="ai-clear">Apagar conversa</button></div></form>`;
 export const actions = {
-  // botão grande do Início: abre o assistente já com o campo de pergunta ativo
-  'ai-open': () => {
-    A.focus = true;
-    location.hash = '#/m/assistente';
-    setTimeout(() => { A.focus = false; const t = document.querySelector('form[data-form="ai-send"] textarea'); if (t) { t.focus(); scrollChat(); } }, 120);
-  },
+  // botão grande do Início: abre o painel de vidro com sugestões e o campo de pergunta
+  'ai-open': () => C.openModal('Perguntar à IA', sheetHTML()),
   'ai-quick': (el) => send(el.dataset.q),
+  'ai-sheet-chat': () => { C.closeModal(); location.hash = '#/m/assistente'; },
+  'ai-sheet-quick': (el) => askFromSheet(el.dataset.q),
   'ai-settings': () => C.openModal('Assistente', formSettings(C.settings() || {})),
   'ai-clear': () => C.guard(async () => {
     if (!(await C.confirmModal('Apagar todo o histórico da conversa?', 'Apagar'))) return;
@@ -65,6 +76,7 @@ export const actions = {
 };
 export function onChange(el) { if (el.dataset.actionChange !== 'ai-money') return false; A.money = el.checked; return true; }
 export const forms = {
+  'ai-sheet': async (f, d) => { await askFromSheet(d.message); },
   'ai-send': async (f, d) => { f.reset(); await send(d.message || ''); },
   'ai-settings': async (f, d) => { await saveSettings({ ai_daily_limit: Math.max(0, Math.min(500, parseInt(d.ai_daily_limit, 10) || 0)), ai_include_money: !!d.ai_include_money }); C.closeModal(); C.toast('Salvo'); C.route(); },
 };
