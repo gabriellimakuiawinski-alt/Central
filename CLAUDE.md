@@ -17,6 +17,8 @@ App pessoal (PWA) do Gabriel, tudo-em-um: o trabalho com sites (clientes, projet
 - Cores SEMPRE por variável em app.js/leads.js/modules (em SVG, `style="fill:var(--x)"`).
 - Respeita `prefers-reduced-motion`.
 
+- **Liquid Glass (02/12/2026, pedido do usuário):** `glass.css` é carregado depois do `minimal.css` e troca o visual por vidro translúcido (blur, borda de luz), fundo quase liso com leve toque de cor, cor de destaque azul iOS, barra de abas flutuante em pílula e botão grande da IA no Início (`.ai-hero`). O usuário não gosta de gradientes: manter poucos. Para voltar ao visual anterior, tirar o `<link>` do glass.css no index.html.
+
 ## Decisões já tomadas
 - Login principal: e-mail + senha + 2FA TOTP. Biometria (WebAuthn) é só atalho de desbloqueio no celular; o login normal sempre funciona.
 - **Dois níveis de acesso (02/12/2026, pedido do usuário)**: login completo (e-mail + senha + 2FA) só uma vez por aparelho; a sessão fica salva. Ao abrir, a Central entra direto no **Início** (`#/inicio`, bloco "Hoje" + lembretes) e nos módulos pessoais, sem senha. Pedem senha/biometria (que também abre o cofre, `S.dk`): Painel, Clientes, Projetos de clientes, Despesas, Documentos, Lead Finder, Ajustes (`PROTECTED_ROUTES` no app.js) e os módulos com `locked: true` (Finanças pessoais, Segurança). `loadOpen()` carrega app_settings e reminders; `loadProtected()` o resto, só depois do desbloqueio. `lock()` (manual, 5 min parado ou 1 min em segundo plano) tranca só a parte protegida. Com a área bloqueada o assistente não recebe finanças/clientes (`allow_money`). Observação: é uma trava de interface; a sessão do Supabase no aparelho continua válida, como antes.

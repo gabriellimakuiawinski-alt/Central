@@ -230,7 +230,7 @@ export function home() {
         <a class="iconbtn" href="#/lembretes" aria-label="Lembretes">${SVG(ICONS.bell)}${pendingToday ? `<i class="ib-count">${pendingToday}</i>` : ''}</a>
       </div>
     </header>
-    ${ok('assistente') ? `<button class="ai-main" data-action="ai-open">${SVG(ICONS.spark)}Perguntar à IA</button>` : ''}
+    ${ok('assistente') ? `<button class="ai-hero" data-action="ai-open"><span class="ai-orb">${SVG(ICONS.spark)}</span><span class="ai-txt"><b>Perguntar à IA</b><small>Toque e pergunte sobre seu dia, treino ou estudos</small></span><span class="ai-go">${SVG('<path d="M9 6l6 6-6 6"/>')}</span></button>` : ''}
     <form class="h-search" data-form="g-search" role="search">${SVG(ICONS.search)}<input type="search" name="q" placeholder="Buscar" aria-label="Buscar em notas, tarefas, projetos e lembretes"></form>
     <div class="grp-h"><h2>Hoje</h2></div>
     <div class="group">${rows.join('')}</div>
