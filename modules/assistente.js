@@ -21,7 +21,7 @@ export const mod = {
       ${A.sending ? '<div class="msg assistant typing"><i></i><i></i><i></i></div>' : ''}</div>
     <div class="row chips" style="margin:10px 0">${QUICK.map((q) => `<button class="chip" data-action="ai-quick" data-q="${e(q)}" ${A.sending ? 'disabled' : ''}>${e(q)}</button>`).join('')}</div>
     <form class="chat-in" data-form="ai-send"><textarea name="message" rows="2" maxlength="2000" placeholder="Escreva sua pergunta…" required ${A.sending ? 'disabled' : ''}></textarea><button class="btn primary" ${A.sending ? 'disabled' : ''}>Enviar</button></form>
-    ${st.ai_include_money ? '' : `<label class="switch small" style="margin-top:8px"><input type="checkbox" data-action-change="ai-money" ${A.money ? 'checked' : ''}><span>Incluir finanças e clientes nesta pergunta</span></label>`}
+    ${!C.unlocked() ? '<p class="small muted" style="margin-top:8px">Finanças e clientes ficam fora das respostas enquanto a área protegida estiver bloqueada.</p>' : st.ai_include_money ? '' : `<label class="switch small" style="margin-top:8px"><input type="checkbox" data-action-change="ai-money" ${A.money ? 'checked' : ''}><span>Incluir finanças e clientes nesta pergunta</span></label>`}
     <p class="small muted">${A.used != null ? `${A.used} de ${st.ai_daily_limit ?? 30} perguntas nas últimas 24 h. ` : ''}As respostas podem errar; confira o que for importante.</p>`;
   },
 };
@@ -32,7 +32,7 @@ async function send(text) {
   C.route(); scrollChat();
   try {
     const calendar = eventsOn(new Date().toISOString().slice(0, 10)).map((ev) => `${ev.allDay ? 'dia todo' : new Date(ev.start).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} ${ev.title}`);
-    const r = await fn('assistant', { message: text.trim(), include_money: A.money, calendar, weather: tempo.summary?.() || '' });
+    const r = await fn('assistant', { message: text.trim(), include_money: A.money && C.unlocked(), allow_money: C.unlocked(), calendar, weather: tempo.summary?.() || '' });
     M.chat = M.chat.filter((m) => !m.tmp).concat(r.messages || []);
     A.used = r.used; A.money = false;
   } catch (err) {

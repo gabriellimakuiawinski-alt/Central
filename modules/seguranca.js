@@ -13,7 +13,7 @@ export async function recordLogin() {
 }
 
 export const mod = {
-  id: 'seguranca', name: 'Segurança e backup', group: 'Vida e estudos', desc: 'Últimos logins, sair de todos e exportar tudo',
+  id: 'seguranca', name: 'Segurança e backup', group: 'Vida e estudos', locked: true, keys: ['logins'], desc: 'Últimos logins, sair de todos e exportar tudo',
   icon: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   tables: ['login_events'],
   async load() { M.logins = await rows('login_events', 'created_at', false, 50); },

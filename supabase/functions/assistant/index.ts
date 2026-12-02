@@ -32,7 +32,8 @@ Deno.serve(async (req) => {
   const since = new Date(Date.now() - 24 * 3600e3).toISOString();
   const { count } = await sb.from("assistant_messages").select("id", { count: "exact", head: true }).eq("role", "user").gte("created_at", since);
   if ((count ?? 0) >= limit) return json(req, 429, { error: `Limite de ${limit} perguntas em 24 horas atingido. Dá para mudar o limite nos ajustes do assistente.` });
-  const money = !!body.include_money || !!st?.ai_include_money;
+  // allow_money = false quando a área protegida do app está bloqueada
+  const money = body.allow_money !== false && (!!body.include_money || !!st?.ai_include_money);
 
   // ---- contexto mínimo ----
   const [wo, items, ex, rem, sch, subj, hab, hlog, goals, gh, foc] = await Promise.all([

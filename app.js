@@ -165,7 +165,7 @@ async function afterAal2() {
     S.lastAuthAt = Date.now();
     return enterApp();
   }
-  return showLock(true);
+  return enterApp(); // sem senha: abre só a parte pessoal; dinheiro e clientes pedem desbloqueio
 }
 function showVaultPassword() {
   setScreen(`<div class="center"><form class="panel auth stack" data-form="vaultpw">
@@ -216,24 +216,50 @@ async function unlockBio(silent = false) {
   try {
     S.dk = await V.unlockBiometric();
     S.lastAuthAt = Date.now();
-    await enterApp();
+    await afterUnlock();
   } catch (e) {
     if (!silent) toast('Biometria não funcionou. Use a senha.', true);
   }
 }
+// Depois da senha/biometria: carrega a parte protegida e volta para a tela em que a pessoa estava.
+async function afterUnlock() {
+  if (!S.booted) return enterApp();
+  await Promise.all([loadProtected(), MOD.loadLocked()]);
+  route(); bump(); renderTimer(); autoTasks();
+}
+// Rotas que mostram dinheiro, clientes ou ajustes da conta
+const PROTECTED_ROUTES = new Set(['painel', 'clientes', 'projetos', 'despesas', 'config', 'doc', 'leads']);
+const isProtected = (a, id) => PROTECTED_ROUTES.has(a) || (a === 'm' && MOD.isLocked(id));
+let bioTried = 0;
+function vLocked(a) {
+  const bio = !!V.deviceInfo();
+  // no celular com biometria, abre o pedido sozinho (no máximo uma vez a cada 20 s)
+  if (bio && Date.now() - bioTried > 20000) { bioTried = Date.now(); setTimeout(() => unlockBio(true), 250); }
+  const what = { painel: 'o Painel', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
+  return `<div class="center-in"><form class="card auth stack locked-card" data-form="unlock">
+    <div class="lock-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+    <div><h2 style="margin:0">Área protegida</h2><p class="muted" style="margin:4px 0 0">Para ver ${what}, confirme que é você.</p></div>
+    ${bio ? '<button type="button" class="btn primary block" data-action="unlock-bio">Desbloquear com biometria</button>' : ''}
+    <label>${bio ? 'Ou digite a senha' : 'Senha da conta'}<input name="password" type="password" autocomplete="current-password" ${bio ? '' : 'required autofocus'}></label>
+    <button class="btn ${bio ? '' : 'primary'} block">Desbloquear</button>
+    <div class="row between"><button type="button" class="link" data-action="show-recover">Usar chave de recuperação</button><a class="link" href="#/inicio">Voltar ao início</a></div>
+  </form></div>`;
+}
+// Bloqueia só a parte protegida; os módulos pessoais continuam abertos.
 function lock() {
   if (!S.dk) return;
   S.dk = null;
-  Object.assign(S, { clients: [], projects: [], services: [], payments: [], expenses: [], links: [], log: [], settings: null });
+  clearTimeout(idleTimer);
+  Object.assign(S, PROTECTED_EMPTY());
   LF.reset();
-  MOD.reset();
+  MOD.lockReset();
   closeModal();
-  showLock(false);
+  if (S.booted) route(); else showLock(false);
 }
 async function logout() {
   try { await sb.auth.signOut(); } catch {}
   await V.disableBiometric();
-  Object.assign(S, { user: null, vaultRow: null, dk: null, loginPassword: null, clients: [], projects: [], services: [], payments: [], expenses: [], links: [], log: [], settings: null });
+  Object.assign(S, { user: null, vaultRow: null, dk: null, loginPassword: null, settings: null, reminders: [], booted: false }, PROTECTED_EMPTY());
   LF.reset();
   MOD.reset();
   closeModal();
@@ -259,20 +285,27 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ============ dados ============ */
-async function loadAll() {
+// Dois níveis de acesso (02/12/2026): com a sessão (login + 2FA, que fica salva no aparelho) abrem os módulos pessoais;
+// o que envolve dinheiro e clientes só carrega depois do desbloqueio (senha ou biometria), que também abre o cofre.
+async function loadOpen() {
+  const res = await Promise.all([sb.from('app_settings').select('*').maybeSingle(), sb.from('reminders').select('*').order('due_on', { ascending: true })]);
+  for (const r of res) if (r.error) throw r.error;
+  S.settings = res[0].data;
+  S.reminders = res[1].data || [];
+}
+async function loadProtected() {
   const q = (t, col = 'created_at') => sb.from(t).select('*').order(col, { ascending: false });
   const res = await Promise.all([
     q('clients'), q('projects'), q('project_services'), q('payments'), q('expenses', 'spent_at'), q('project_links'),
-    q('activity_log').limit(500), sb.from('app_settings').select('*').maybeSingle(),
-    q('time_entries', 'worked_on'), sb.from('reminders').select('*').order('due_on', { ascending: true }), q('site_checks', 'checked_at').limit(300),
+    q('activity_log').limit(500), q('time_entries', 'worked_on'), q('site_checks', 'checked_at').limit(300),
     sb.from('lf_companies').select('id,name,next_action,next_action_at,status').limit(2000),
   ]);
   for (const r of res) if (r.error) throw r.error;
-  [S.clients, S.projects, S.services, S.payments, S.expenses, S.links, S.log] = res.slice(0, 7).map((r) => r.data || []);
-  S.settings = res[7].data;
-  [S.timeEntries, S.reminders, S.checks, S.leadsLite] = res.slice(8, 12).map((r) => r.data || []);
+  [S.clients, S.projects, S.services, S.payments, S.expenses, S.links, S.log, S.timeEntries, S.checks, S.leadsLite] = res.map((r) => r.data || []);
   await ensureMonthly();
 }
+async function loadAll() { await Promise.all([loadOpen(), S.dk ? loadProtected() : null]); }
+const PROTECTED_EMPTY = () => ({ clients: [], projects: [], services: [], payments: [], expenses: [], links: [], log: [], timeEntries: [], checks: [], leadsLite: [] });
 // Cria as mensalidades que faltam (uma por projeto e mês, do início até o mês atual). Idempotente no banco.
 async function ensureMonthly() {
   const cur = today().slice(0, 7), rows = [];
@@ -308,9 +341,11 @@ async function logEvent(client_id, project_id, event) {
   await sb.from('activity_log').insert({ client_id, project_id, event });
 }
 async function refresh() { await loadAll(); route(); }
+const unlocked = () => !!S.dk;
 
 /* ============ shell e rotas ============ */
 const ICON = {
+  inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   painel: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   clientes: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   projetos: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -324,16 +359,14 @@ const ICON = {
   ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
 async function enterApp() {
-  await Promise.all([loadAll(), MOD.loadAll()]);
-  const items = [['painel', 'Painel'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['leads', 'Lead Finder'], ['modulos', 'Módulos'], ['ajustes', 'Ajustes']];
+  await Promise.all([loadOpen(), S.dk ? loadProtected() : null, MOD.loadAll()]);
+  const items = [['inicio', 'Início'], ['painel', 'Painel'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['modulos', 'Módulos'], ['ajustes', 'Ajustes']];
   setScreen(`<div class="shell"><nav class="nav" aria-label="Principal"><div class="brand">Central</div>${items
-    .map(([k, n]) => `<a href="#/${k === 'ajustes' ? 'config' : k === 'modulos' ? 'm' : k}" data-nav="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${k === 'leads' ? '<span class="nav-long">Lead Finder</span><span class="nav-short">Leads</span>' : n}</a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div>${MOD.focusChip()}</div>`);
+    .map(([k, n]) => `<a href="#/${k === 'ajustes' ? 'config' : k === 'modulos' ? 'm' : k}" data-nav="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</a>`).join('')}</nav><main id="view"></main><div id="timer" class="timer" hidden></div>${MOD.focusChip()}</div>`);
   S.booted = true;
-  if (!location.hash || location.hash === '#') location.hash = '#/painel';
+  if (!location.hash || location.hash === '#' || location.hash === '#/painel') location.hash = '#/inicio';
   route();
-  bump();
-  renderTimer();
-  autoTasks();
+  if (S.dk) { bump(); renderTimer(); autoTasks(); }
   MOD.afterEnter({ fresh: S.freshLogin });
   S.freshLogin = false;
 }
@@ -376,10 +409,11 @@ function renderTimer() {
 setInterval(() => { const t = X.timerGet(), c = $('#timer-clock'); if (t && c) c.textContent = X.fmtClock(Date.now() - t.start); }, 1000);
 function route() {
   const view = $('#view');
-  if (!view || !S.dk) return;
-  const [, a, id, sub] = (location.hash || '#/painel').split('/');
-  const map = { painel: 'painel', clientes: 'clientes', projetos: 'projetos', despesas: 'modulos', config: 'ajustes', doc: 'projetos', leads: 'leads', lembretes: 'modulos', m: 'modulos' };
-  document.querySelectorAll('[data-nav]').forEach((n) => n.classList.toggle('on', n.dataset.nav === (map[a] || 'painel')));
+  if (!view) return;
+  const [, a, id, sub] = (location.hash || '#/inicio').split('/');
+  const map = { inicio: 'inicio', painel: 'painel', clientes: 'clientes', projetos: 'projetos', despesas: 'modulos', config: 'ajustes', doc: 'projetos', leads: 'leads', lembretes: 'modulos', m: 'modulos' };
+  document.querySelectorAll('[data-nav]').forEach((n) => { n.classList.toggle('on', n.dataset.nav === (map[a] || 'inicio')); n.classList.toggle('locked', !S.dk && PROTECTED_ROUTES.has(n.dataset.nav === 'ajustes' ? 'config' : n.dataset.nav)); });
+  if (isProtected(a, id) && !S.dk) { view.innerHTML = vLocked(a === 'm' ? id : a); window.scrollTo(0, 0); return; }
   if (a === 'projetos' && id && id !== S.lastProj) S.ptab = 'resumo';
   if (a === 'clientes' && id && id !== S.lastCli) S.ctab = 'projetos';
   if (a === 'projetos') S.lastProj = id || null;
@@ -394,7 +428,8 @@ function route() {
     else if (a === 'leads') html = LF.view(id);
     else if (a === 'lembretes') html = vReminders();
     else if (a === 'm') html = MOD.view(id, sub);
-    else html = vDashboard();
+    else if (a === 'painel') html = vDashboard();
+    else html = vHome();
   } catch (e) { console.error(e); html = `<div class="empty">Algo deu errado ao montar esta tela.</div>`; }
   view.innerHTML = html;
   window.scrollTo(0, 0);
@@ -551,7 +586,7 @@ const pendingReminders = () => S.reminders.filter((r) => !r.done_at).sort((a, b)
 const leadsWithAction = () => S.leadsLite.filter((l) => l.next_action_at && !CLOSED_LEAD.includes(l.status)).sort((a, b) => a.next_action_at.localeCompare(b.next_action_at));
 function vReminders() {
   const pend = pendingReminders(), leads = leadsWithAction(), done = S.reminders.filter((r) => r.done_at).sort((a, b) => b.done_at.localeCompare(a.done_at)).slice(0, 30);
-  return `<div class="page-h"><div><a class="small" href="#/painel">← Painel</a><h1>Lembretes</h1></div><button class="btn primary" data-action="new-reminder">+ Lembrete</button></div>
+  return `<div class="page-h"><div><a class="small" href="#/inicio">← Início</a><h1>Lembretes</h1></div><button class="btn primary" data-action="new-reminder">+ Lembrete</button></div>
   <div class="stack">${pend.map(reminderCard).join('') || '<div class="empty">Nenhum lembrete pendente.</div>'}</div>
   <div class="section"><h2>Próximas ações dos leads</h2><a class="small" href="#/leads">Lead Finder</a></div>
   <div class="stack">${leads.map(leadDueCard).join('') || '<div class="empty">Nenhum lead com próxima ação marcada. Use “Próxima ação / lembrete” na ficha do lead.</div>'}</div>
@@ -571,6 +606,21 @@ function formReminder(r = {}, link = {}) {
     <p class="small muted" style="margin:0">Com horário, o aviso chega como notificação no celular (ative em Ajustes > Notificações).</p>`}
     <div class="row">${[[1, 'Amanhã'], [3, 'Em 3 dias'], [7, 'Em 1 semana'], [30, 'Em 1 mês']].map(([n, l]) => `<button type="button" class="btn sm" data-action="rem-in" data-d="${plus(n)}">${l}</button>`).join('')}</div>
     <div class="row"><button class="btn primary">Salvar</button>${r.id ? `<button type="button" class="btn danger" data-action="rem-del" data-id="${r.id}">Excluir</button>` : ''}</div></form>`;
+}
+/* ---- Início: abre sem senha (módulos pessoais e lembretes) ---- */
+function vHome() {
+  const hr = new Date().getHours();
+  const greet = hr < 5 ? 'Boa noite' : hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+  const nm = String(S.settings?.business_name || '').trim().split(/\s+/)[0];
+  const light = window.CentralTheme?.get().resolved === 'light';
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const rem = S.reminders.filter((r) => !r.done_at && r.due_on <= ymd(new Date(Date.now() + 864e5))).sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(0, 5);
+  return `<div class="page-h reveal"><div><div class="eyebrow">${esc(hoje)}</div><h1>${greet}${nm ? ', ' + esc(nm) : ''}</h1></div>
+    <div class="row">${S.dk ? '<button class="btn sm" data-action="lock" title="Bloquear dinheiro e clientes">Bloquear</button>' : '<a class="btn sm" href="#/painel">Abrir Painel</a>'}
+    <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}" title="${light ? 'Tema escuro' : 'Tema claro'}"><svg viewBox="0 0 24 24">${light ? ICON.moon : ICON.sun}</svg></button></div></div>
+  ${MOD.dashToday()}
+  <div class="section"><h2>Lembretes de hoje e amanhã</h2><a class="small" href="#/lembretes">todos</a></div>
+  <div class="stack">${rem.map(reminderCard).join('') || '<div class="empty">Nada para hoje nem amanhã.</div>'}</div>`;
 }
 /* ---- meta do mês e mensalidades ---- */
 function goalCard() {
@@ -636,7 +686,6 @@ function vDashboard() {
   <div class="row"><div class="tabs">${per.map(([k, n]) => `<button class="tab ${S.period === k ? 'on' : ''}" data-action="period" data-p="${k}">${n}</button>`).join('')}</div>
     <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}" title="${light ? 'Tema escuro' : 'Tema claro'}"><svg viewBox="0 0 24 24">${light ? ICON.moon : ICON.sun}</svg></button>
     <a class="iconbtn" href="#/config" aria-label="Aparência" title="Aparência"><svg viewBox="0 0 24 24">${ICON.palette}</svg></a></div></div>
-  ${MOD.dashToday()}
   <div class="dash">
     <div class="kpis">
       ${kpi(1, 'k1', ICON.despesas, 'Despesas', cnt(exp), last.map((m) => m.e), true)}
@@ -1057,7 +1106,7 @@ function vSettings() {
     ${bio ? '<button class="btn sm" data-action="disable-bio">Desativar</button>' : '<button class="btn sm primary" data-action="enable-bio">Ativar</button>'}</div>
     <div class="item"><div><div class="t">Trocar senha</div><div class="muted small">Também reprotege o cofre com a nova senha.</div></div><button class="btn sm" data-action="change-pw">Trocar</button></div>
     <div class="item"><div><div class="t">Logins e sair de todos os aparelhos</div><div class="muted small">Últimos acessos e logout global.</div></div><a class="btn sm" href="#/m/seguranca">Abrir</a></div>
-    <div class="item"><div><div class="t">Bloquear agora</div><div class="muted small">Bloqueia sozinho após 5 min parado ou 1 min em segundo plano.</div></div><button class="btn sm" data-action="lock">Bloquear</button></div>
+    <div class="item"><div><div class="t">Bloquear agora</div><div class="muted small">Tranca Painel, clientes, projetos, Lead Finder, finanças e ajustes. Acontece sozinho após 5 min parado ou 1 min em segundo plano. Os módulos pessoais continuam abertos.</div></div><button class="btn sm" data-action="lock">Bloquear</button></div>
   </div>
   <div class="section"><h2>Backup</h2></div>
   ${vDrive(st)}
@@ -1316,7 +1365,7 @@ function softRender() {
   if (!$('#modal').hidden) return;
   rerenderKeepScroll();
 }
-MOD.init({ sb, esc, toast, openModal, closeModal, askModal, confirmModal, guard, friendly, route, rerender: softRender, fmtTs, fmtDate, brl, safeUrl,
+MOD.init({ unlocked, sb, esc, toast, openModal, closeModal, askModal, confirmModal, guard, friendly, route, rerender: softRender, fmtTs, fmtDate, brl, safeUrl,
   settings: () => S.settings, setSettings: (st) => { S.settings = st; }, userId: () => S.user?.id,
   projects: () => S.projects, payments: () => S.payments, reminders: () => S.reminders,
   reminderChanged: (row) => { S.reminders = [...S.reminders.filter((r) => r.id !== row.id), row]; },
@@ -1400,13 +1449,13 @@ const forms = {
     if (r.error) throw r.error;
     S.vaultRow = r.data; S.dk = dk; S.lastAuthAt = Date.now(); S.loginPassword = null;
     toast('Cofre recuperado');
-    await enterApp();
+    await afterUnlock();
   },
   unlock: async (f, d) => {
     if (!d.password) return toast('Digite a senha ou use a biometria.', true);
     try { S.dk = await V.openWithPassword(S.vaultRow, d.password); } catch { throw new Error('Senha incorreta.'); }
     S.lastAuthAt = Date.now();
-    await enterApp();
+    await afterUnlock();
   },
   ask: (f, d) => closeModal(d),
   reminder: async (f, d) => {

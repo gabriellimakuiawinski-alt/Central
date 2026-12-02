@@ -570,3 +570,12 @@ a.rem-item{display:flex}
 
 .item>.btn,.item>a.btn{flex:none;white-space:nowrap}
 .item>div:first-child{min-width:0}
+
+/* área protegida (dinheiro e clientes) dentro do app */
+.center-in{display:grid;place-items:center;min-height:60vh;padding:12px 0}
+.locked-card{width:100%;max-width:420px}
+.lock-ic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 26%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.lock-ic svg{width:24px;height:24px;stroke:var(--strong);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.locked{position:relative}
+.nav a.locked::after{content:"";position:absolute;top:6px;right:calc(50% - 16px);width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--bg,transparent)}
+@media(min-width:900px){.nav a.locked::after{right:12px;top:50%;transform:translateY(-50%)}}

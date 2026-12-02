@@ -117,7 +117,7 @@ async function doMorning() {
     if (lp.hour !== Number(st.morning_hour ?? 7) || st.morning_sent_on === lp.date) continue;
     await db.from("app_settings").update({ morning_sent_on: lp.date }).eq("user_id", st.user_id);
     const body = await morningText(st, lp);
-    n += await pushTo(st.user_id, { title: "Bom dia — resumo de hoje", body, url: "#/painel", tag: "morning" });
+    n += await pushTo(st.user_id, { title: "Bom dia — resumo de hoje", body, url: "#/inicio", tag: "morning" });
   }
   return n;
 }

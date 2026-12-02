@@ -9,7 +9,7 @@ const monthName = (k) => { const t = new Date(k + '-15T12:00:00').toLocaleDateSt
 const shift = (k, n) => { const d = new Date(k + '-15T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7); };
 
 export const mod = {
-  id: 'financas', name: 'Finanças pessoais', group: 'Negócio', desc: 'Entradas, gastos e limite por categoria',
+  id: 'financas', name: 'Finanças pessoais', group: 'Negócio', locked: true, keys: ['fin', 'budgets'], desc: 'Entradas, gastos e limite por categoria',
   icon: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
   tables: ['fin_transactions', 'fin_budgets'],
   async load() { [M.fin, M.budgets] = await Promise.all([rows('fin_transactions', 'happened_on', false, 5000), rows('fin_budgets', 'category', true)]); },
