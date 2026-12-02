@@ -1,6 +1,6 @@
 /* Central — animações globais e rolagem (02/12/2026)
    Módulo independente: se der erro, o app continua funcionando sem animações.
-   Faz: transição entre telas (View Transitions), entrada em cascata e "aparecer ao rolar",
+   Faz: entrada de cada tela (desliza para o lado conforme a direção), entrada em cascata e "aparecer ao rolar",
    brilho no toque, indicadores deslizantes (barra de baixo e abas), barra de progresso da rolagem,
    véu do topo, botão de voltar ao topo, barra de baixo compacta, arrastar carrosséis com o mouse,
    arrastar a janela para baixo para fechar e lembrar a posição da rolagem ao voltar. */
@@ -25,16 +25,11 @@ function setDir(from, to) {
   root.dataset.dir = b > a ? 'fwd' : b < a ? 'back' : 'tab';
 }
 
-/* app.js chama isto no hashchange: troca a tela com transição quando o navegador permite */
+/* app.js chama isto no hashchange. A tela antiga some na hora e só a nova anima (sem imagem da antiga por cima: isso fazia os textos se sobreporem). */
 window.centralNav = (fn) => {
   navFlag = true; navUntil = performance.now() + 1600; userScrolled = false;
   setDir(lastHash, location.hash);
-  if (!document.startViewTransition || calm()) return fn();
-  try {
-    root.classList.add('vt-nav');
-    const t = document.startViewTransition(() => { fn(); });
-    t.finished.finally(() => root.classList.remove('vt-nav'));
-  } catch { root.classList.remove('vt-nav'); fn(); }
+  fn();
 };
 
 /* lembrar a rolagem de cada tela e restaurar ao voltar (API Navigation, quando existe) */

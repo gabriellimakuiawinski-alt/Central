@@ -87,8 +87,8 @@ html[data-style] .rp-on.rp-on{background-image:radial-gradient(circle at var(--r
 
 /* ---------- entrada das telas ---------- */
 @media(prefers-reduced-motion:no-preference){
-  /* quando o navegador não faz a transição de telas, a própria tela sobe suavemente */
-  html:not(.vt-nav) #view.pg-in{animation:an-view .45s cubic-bezier(.2,.8,.2,1) backwards}
+  /* a tela nova desliza do lado de onde se navegou (só movimento; o aparecer fica por conta de cada bloco) */
+  #view.pg-in{animation:an-view .42s cubic-bezier(.2,.8,.2,1) backwards}
   .pg-in .rv-n{animation:an-up .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--si,0)*55ms + 70ms)}
   .rv-s{opacity:0;transform:translateY(22px)}
   .rv-s.in{opacity:1;transform:none;animation:an-up .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--si,0)*60ms)}
@@ -133,15 +133,10 @@ html[data-style] .rp-on.rp-on{background-image:radial-gradient(circle at var(--r
 .sheet.dragging{transition:none!important}
 @media(min-width:620px){.sheet::before{display:none}}
 
-/* ---------- transição entre telas (View Transitions: empurra para o lado ao entrar e volta ao sair) ---------- */
-html.vt-nav #view{view-transition-name:pg}
-html[data-dir="fwd"]{--pgx:38px;--pgy:0px}
-html[data-dir="back"]{--pgx:-38px;--pgy:0px}
-html[data-dir="tab"]{--pgx:0px;--pgy:14px}
-::view-transition-old(pg),::view-transition-new(pg){mix-blend-mode:normal;animation-fill-mode:both}
-::view-transition-old(pg){animation:an-pg-out .22s cubic-bezier(.4,0,1,1)}
-::view-transition-new(pg){animation:an-pg-in .46s cubic-bezier(.2,.85,.25,1)}
-::view-transition-group(pg){animation-duration:.46s}
+/* ---------- direção da navegação (usada pela entrada da tela) ---------- */
+html[data-dir="fwd"]{--pgx:36px;--pgy:0px}
+html[data-dir="back"]{--pgx:-36px;--pgy:0px}
+html[data-dir="tab"]{--pgx:0px;--pgy:0px}
 
 /* ---------- fundo: círculos se afastam devagar ao rolar (sem JavaScript) ---------- */
 @supports (animation-timeline:scroll()){
@@ -167,7 +162,7 @@ input[type=checkbox]:active,input[type=radio]:active{transform:scale(.88)}
 /* ---------- keyframes ---------- */
 @keyframes an-up{from{opacity:0;transform:translateY(22px)}}
 @keyframes an-row{from{opacity:0;transform:translateX(-14px)}}
-@keyframes an-view{from{opacity:0;transform:translateY(12px)}}
+@keyframes an-view{from{transform:translate(var(--pgx,0px),var(--pgy,0px))}}
 @keyframes an-fade{from{opacity:0}}
 @keyframes an-pop-in{from{opacity:0;transform:translateY(24px) scale(.94)}}
 @keyframes an-sheet{from{opacity:0;transform:translateY(60px) scale(.96)}}
@@ -180,8 +175,6 @@ input[type=checkbox]:active,input[type=radio]:active{transform:scale(.88)}
 @keyframes an-breathe{from{opacity:.45}to{opacity:1}}
 @keyframes an-shine{0%,55%{background-position:100% 0}100%{background-position:0 0}}
 @keyframes an-ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold,#e8a23a) 70%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
-@keyframes an-pg-in{from{opacity:0;transform:translate(var(--pgx,0),var(--pgy,0))}}
-@keyframes an-pg-out{to{opacity:0;transform:translate(calc(var(--pgx,0px)*-.6),0)}}
 @media(min-width:900px){@keyframes an-nav-in{from{opacity:0;transform:translateX(-60px)}}}
 
 /* ---------- animações paradas: reduzir movimento do sistema ou Ajustes > Animações ---------- */
