@@ -4,7 +4,7 @@ import { C, M, rows, fn, e, head, empty, saveSettings } from './ctx.js';
 import { eventsOn } from './agenda.js';
 import { mod as tempo } from './tempo.js';
 
-const A = { sending: false, money: false, used: null };
+const A = { sending: false, money: false, used: null, focus: false };
 const QUICK = ['O que tenho hoje?', 'O que vence esta semana?', 'Qual meu treino de hoje?', 'Me ajuda a planejar a tarde'];
 // texto simples com quebras de linha e **negrito**
 const fmt = (s) => e(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -20,7 +20,7 @@ export const mod = {
     <div class="chat" id="chat-box">${M.chat.map((m) => `<div class="msg ${m.role}">${fmt(m.content)}</div>`).join('') || `<div class="empty">Pergunte sobre treino, agenda, lembretes, escola, hábitos e metas. ${st.ai_include_money ? '' : 'Finanças e clientes só entram quando você marcar a opção abaixo.'}</div>`}
       ${A.sending ? '<div class="msg assistant typing"><i></i><i></i><i></i></div>' : ''}</div>
     <div class="row chips" style="margin:10px 0">${QUICK.map((q) => `<button class="chip" data-action="ai-quick" data-q="${e(q)}" ${A.sending ? 'disabled' : ''}>${e(q)}</button>`).join('')}</div>
-    <form class="chat-in" data-form="ai-send"><textarea name="message" rows="2" maxlength="2000" placeholder="Escreva sua pergunta…" required ${A.sending ? 'disabled' : ''}></textarea><button class="btn primary" ${A.sending ? 'disabled' : ''}>Enviar</button></form>
+    <form class="chat-in" data-form="ai-send"><textarea name="message" rows="2" maxlength="2000" placeholder="Escreva sua pergunta…" required ${A.sending ? 'disabled' : ''} ${A.focus ? 'autofocus' : ''}></textarea><button class="btn primary" ${A.sending ? 'disabled' : ''}>Enviar</button></form>
     ${!C.unlocked() ? '<p class="small muted" style="margin-top:8px">Finanças e clientes ficam fora das respostas enquanto a área protegida estiver bloqueada.</p>' : st.ai_include_money ? '' : `<label class="switch small" style="margin-top:8px"><input type="checkbox" data-action-change="ai-money" ${A.money ? 'checked' : ''}><span>Incluir finanças e clientes nesta pergunta</span></label>`}
     <p class="small muted">${A.used != null ? `${A.used} de ${st.ai_daily_limit ?? 30} perguntas nas últimas 24 h. ` : ''}As respostas podem errar; confira o que for importante.</p>`;
   },
@@ -48,6 +48,12 @@ const formSettings = (st) => `<form data-form="ai-settings" class="stack">
   <p class="small muted" style="margin:0">O teto de gasto em dinheiro fica no painel da API (console.anthropic.com > Billing > Limits). Defina um valor baixo, por exemplo US$ 5 por mês.</p>
   <div class="row"><button class="btn primary">Salvar</button><button type="button" class="btn danger" data-action="ai-clear">Apagar conversa</button></div></form>`;
 export const actions = {
+  // botão grande do Início: abre o assistente já com o campo de pergunta ativo
+  'ai-open': () => {
+    A.focus = true;
+    location.hash = '#/m/assistente';
+    setTimeout(() => { A.focus = false; const t = document.querySelector('form[data-form="ai-send"] textarea'); if (t) { t.focus(); scrollChat(); } }, 120);
+  },
   'ai-quick': (el) => send(el.dataset.q),
   'ai-settings': () => C.openModal('Assistente', formSettings(C.settings() || {})),
   'ai-clear': () => C.guard(async () => {

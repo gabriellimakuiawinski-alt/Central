@@ -157,6 +157,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  spark: '<path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
 };
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -225,7 +226,7 @@ export function home() {
     ['escola', 'Escola', esc2 ? `${esc2} na semana` : 'nada pendente', 2],
     ['agenda', 'Agenda', gcalCached() ? `${eventsOn(today()).length} hoje` : 'conectar', 3],
     ['notas', 'Notas', (M.notes || []).length === 1 ? '1 nota' : `${(M.notes || []).length} notas`, 6],
-    ['assistente', 'Assistente', 'perguntar', 5],
+    ['noticias', 'Notícias', 'manchetes de hoje', 5],
   ].filter(([id]) => ok(id));
   const tileHTML = tiles.map(([id, name, sub, c]) => `<a class="q-tile" href="#/m/${id}" style="--tc:var(--c${c})"><span class="q-blob"></span><span class="q-ic">${SVG(byId[id].icon)}</span><span class="q-n">${name}</span><span class="q-s">${e(sub)}</span></a>`).join('');
   const rem = (C.reminders() || []).filter((r) => !r.done_at && r.due_on <= new Date(Date.now() + 864e5).toISOString().slice(0, 10)).sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(0, 4);
@@ -241,6 +242,10 @@ export function home() {
       <label class="pill-input">${SVG(ICONS.search)}<input type="search" name="q" placeholder="Buscar notas, tarefas, projetos…" aria-label="Busca global"></label>
       <a class="glass-btn" href="#/m" aria-label="Todos os módulos">${SVG(ICONS.grid)}</a>
     </form>
+    ${ok('assistente') ? `<button class="ai-cta" data-action="ai-open" aria-label="Perguntar à IA">
+      <span class="ai-ic">${SVG(ICONS.spark)}</span>
+      <span class="ai-txt"><b>Perguntar à IA</b><small>Seu dia, treino, escola, lembretes…</small></span>
+      <span class="ai-go">${SVG(ICONS.arrow)}</span></button>` : ''}
     <div class="w-row">${wxCard}${trCard}</div>
     ${hero}
     <div class="q-grid">${tileHTML}</div>
