@@ -1,34 +1,9 @@
 # Configurar o app pessoal da Central (feito em 02/12/2026)
 
-O código de todas as fases está pronto. Faltam só os passos que dependem de você (acesso ao GitHub, ao painel do Supabase e às suas contas). Faça na ordem; cada passo é independente do seguinte, e a Central continua funcionando no meio do caminho.
+O código de todas as fases está no ar. Faltam só os passos que dependem de você (acesso ao GitHub, ao painel do Supabase e às suas contas). Faça na ordem; cada passo é independente do seguinte, e a Central continua funcionando no meio do caminho.
 
-## 1. Enviar o código para o GitHub (5 min)
-No PC, na pasta `D:\Central`:
-
-**Opção A — pelo patch (mantém o histórico):**
-```
-git checkout main
-git pull
-git am caminho\para\0001-central-app-pessoal.patch
-git push
-```
-
-**Opção B — pelo zip:** extraia `central-app-pessoal.zip` por cima de `D:\Central` (substituindo os arquivos), depois:
-```
-git add -A
-git commit -m "App pessoal: módulos, push, apps Windows e Android"
-git push
-```
-O GitHub Pages publica sozinho em poucos minutos. Sem o passo 2, os módulos novos aparecem com o aviso "configurar" e todo o resto funciona igual.
-
-## 2. Criar as tabelas novas no banco (2 min)
-Escolha um:
-- **Pelo Claude:** peça "aplica a migração 20261202_central_app_pessoal.sql da Central" e aprove quando o Supabase perguntar. (Foi isso que ficou travado à noite: o Supabase pediu confirmação e não tinha ninguém para responder.)
-- **Pelo painel:** Supabase > projeto Central > SQL Editor > New query > cole o conteúdo de `supabase/migrations/20261202_central_app_pessoal.sql` > Run.
-
-Isso cria as tabelas (com RLS e 2FA obrigatório, igual às outras), o agendador que roda a cada 5 minutos e o segredo dele no Vault. Depois, rode os advisors de segurança do Supabase para conferir.
-
-As 3 Edge Functions novas (`news-feed`, `central-cron`, `assistant`) **já estão publicadas**.
+## 1 e 2. Código e banco — FEITO em 02/12 às 7h30
+O código está no `main` (GitHub Pages publicado), a migração `20261202_central_app_pessoal.sql` foi aplicada e o agendador já está rodando a cada 5 minutos. As 3 Edge Functions novas (`news-feed`, `central-cron`, `assistant`) estão publicadas.
 
 ## 3. Ligar as notificações (1 min, em cada aparelho)
 Abra a Central > Ajustes > Notificações > **Ativar** > **Testar**. No celular, faça isso com o app instalado na tela inicial. Escolha também o horário do resumo da manhã (padrão 7h).
