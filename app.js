@@ -106,8 +106,41 @@ function showLogin(msg = '') {
     <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
     <label>Senha<input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
     <button class="btn primary block">Entrar</button>
-    <button type="button" class="link" data-action="show-signup">Primeiro acesso? Criar conta</button>
+    <div class="row between"><button type="button" class="link" data-action="show-forgot">Esqueci a senha</button><button type="button" class="link" data-action="show-signup">Criar conta</button></div>
   </form></div>`);
+}
+function showForgot() {
+  setScreen(`<div class="center"><form class="panel auth stack" data-form="forgot">
+    <div><div class="brand-big">Esqueci a senha</div><p class="muted">Digite o e-mail da conta. Enviamos um link para criar uma senha nova.</p></div>
+    <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+    <button class="btn primary block">Enviar link</button>
+    <button type="button" class="link" data-action="show-login">Voltar</button>
+  </form></div>`);
+}
+function showNewPassword() {
+  setScreen(`<div class="center"><form class="panel auth stack" data-form="newpw">
+    <div><div class="brand-big">Nova senha</div><p class="muted">Crie uma senha longa (12+ caracteres) e exclusiva. Depois, a Central pode pedir a chave de recuperação do cofre.</p></div>
+    <label>Nova senha<input name="pw" type="password" autocomplete="new-password" required minlength="12"></label>
+    <label>Repita a senha<input name="pw2" type="password" autocomplete="new-password" required minlength="12"></label>
+    <button class="btn primary block">Salvar senha</button>
+    <button type="button" class="link" data-action="logout">Cancelar</button>
+  </form></div>`);
+}
+// link do e-mail de recuperação: o Supabase volta para o site com os tokens no endereço (#access_token=...&type=recovery)
+async function handleRecoveryLink() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (h.get('error') || h.get('error_code')) {
+    history.replaceState(null, '', location.pathname + location.search);
+    showLogin('O link de recuperação é inválido ou expirou. Peça um novo em "Esqueci a senha".');
+    return true;
+  }
+  if (h.get('type') !== 'recovery' || !h.get('access_token')) return false;
+  const { data, error } = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') || '' });
+  history.replaceState(null, '', location.pathname + location.search);
+  if (error) throw error;
+  S.user = data.user; S.recovering = true;
+  await afterSignIn(); // pede o código do 2FA e depois mostra a tela de nova senha
+  return true;
 }
 function showSignup() {
   setScreen(`<div class="center"><form class="panel auth stack" data-form="signup">
@@ -151,6 +184,7 @@ async function showMfa() {
   </form></div>`);
 }
 async function afterAal2() {
+  if (S.recovering) return showNewPassword();
   const { data: row, error } = await sb.from('vault_keys').select('*').maybeSingle();
   if (error) throw error;
   S.vaultRow = row;
@@ -1200,6 +1234,7 @@ const act = {
   'toggle-mode': (el, ev) => setTheme('mode', window.CentralTheme?.get().resolved === 'light' ? 'escuro' : 'claro', el, ev),
   'show-signup': showSignup,
   'show-login': () => showLogin(),
+  'show-forgot': showForgot,
   'show-recover': () => showRecover(''),
   'close-modal': () => closeModal(null),
   'ask-yes': () => closeModal({ ok: true }),
@@ -1433,6 +1468,20 @@ const forms = {
     if (data.session) { S.user = data.user; S.loginPassword = d.password; return afterSignIn(); }
     showLogin('Enviamos um link de confirmação para o seu e-mail. Confirme e entre aqui.');
   },
+  forgot: async (f, d) => {
+    const { error } = await sb.auth.resetPasswordForEmail(d.email.trim(), { redirectTo: location.origin + location.pathname });
+    if (error) throw error;
+    showLogin('Se esse e-mail tiver conta, enviamos um link para criar uma senha nova. Confira também o spam.');
+  },
+  newpw: async (f, d) => {
+    if (d.pw !== d.pw2) throw new Error('As senhas não conferem.');
+    if (d.pw.length < 12) throw new Error('Use pelo menos 12 caracteres.');
+    const { error } = await sb.auth.updateUser({ password: d.pw });
+    if (error) throw error;
+    S.recovering = false; S.loginPassword = d.pw; S.freshLogin = true;
+    toast('Senha trocada');
+    await afterAal2();
+  },
   mfa: async (f, d) => {
     const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.dataset.factor, code: d.code.trim() });
     if (error) throw error;
@@ -1556,6 +1605,7 @@ document.addEventListener('submit', (e) => {
 async function boot() {
   try {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (await handleRecoveryLink()) return;
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return showLogin();
     S.user = session.user;
