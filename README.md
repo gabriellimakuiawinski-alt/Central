@@ -49,7 +49,7 @@ Lista com o dia de hoje:
 | Alarme | Cria alarmes no relógio do Android (só pelo app Android) |
 
 ### Dashboard (com senha)
-Visão geral, Clientes, Projetos, Lead Finder, Despesas, Finanças pessoais, Segurança e Ajustes.
+Visão geral, Clientes, Projetos, Lead Finder, Despesas, Finanças pessoais, Segurança e Configurar (ajustes do Dashboard: orçamento, Pix, backup e segurança). Os ajustes gerais (aparência, tela inicial, notificações e conta) ficam em `#/ajustes`, sem senha.
 - **Projetos de clientes:** etapas, pagamentos, Pix com QR, mensalidades, meta do mês, checklist de entrega, horas, monitor de sites e backup no Google Drive.
 - **Lead Finder:** prospecção pelo OpenStreetMap, análise de sites, Lead Score e CRM.
 - **Finanças pessoais:** entradas e gastos, limite por categoria e importação dos recebimentos de clientes.
@@ -90,12 +90,12 @@ Minimalista, no estilo dos apps nativos da Apple:
 ## Pendências
 
 ### Depende de você (configuração)
-- [ ] **Notificações:** Dashboard > Ajustes > Notificações > Ativar e Testar, em cada aparelho.
+- [ ] **Notificações:** Ajustes > Notificações > Ativar e Testar, em cada aparelho.
 - [ ] **Assistente de IA:** criar a chave em console.anthropic.com, definir um teto de gasto e salvar como secret `ANTHROPIC_API_KEY` no Supabase (Edge Functions > Secrets). Sem ela, o assistente avisa que não está ligado.
 - [ ] **Agenda Google:** ativar a Google Calendar API e o escopo `calendar.readonly` no mesmo projeto do Google Cloud do Drive. Se o ID de cliente OAuth do Drive ainda não existe, criar antes.
 - [ ] **Apps Windows e Android:** criar os 4 secrets no GitHub (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`) e enviar a tag `v1.0.0`. Os arquivos estão no `chaves-central.zip`, que não vai para o repositório.
 - [ ] **Chaves:** guardar o `chaves-central.zip` e a chave de recuperação do cofre fora do PC.
-- [ ] **Senha:** salvar num gerenciador de senhas e ativar a biometria no celular (ninguém consegue ver a senha no Supabase; para trocar, use Dashboard > Ajustes > Trocar senha, ou o "Send password recovery" do Supabase com a chave de recuperação do cofre).
+- [ ] **Senha:** salvar num gerenciador de senhas e ativar a biometria no celular (ninguém consegue ver a senha no Supabase; para trocar, use Dashboard > Configurar > Trocar senha, ou o "Send password recovery" do Supabase com a chave de recuperação do cofre).
 - [ ] **Primeiros passos:** escolher a cidade em Tempo, carregar os exercícios em Treino, adicionar fontes em Notícias e cadastrar as matérias em Escola.
 
 ### Testar com o login real
@@ -109,7 +109,7 @@ Minimalista, no estilo dos apps nativos da Apple:
 - [ ] **Calendário de vencimentos** de domínio e hospedagem dos clientes. É o único pedaço do plano original que ficou de fora.
 - [ ] **Agenda Google com renovação automática do acesso** (refresh token guardado no servidor). Hoje o acesso expira a cada 1 hora e a agenda não entra no resumo da manhã. Criar eventos também está pendente.
 - [ ] **Notas sem senha:** decidir se as notas vão para o Dashboard (hoje abrem sem senha).
-- [ ] **Aparência:** a escolha de fonte em Ajustes ficou sem efeito no visual minimalista. Tirar a opção ou adaptar.
+- [x] **Aparência:** as escolhas de paleta e fonte foram trocadas por tema, cor de destaque e animações (Ajustes).
 - [ ] **Limpeza do CSS:** o `styles.css` ainda tem o visual antigo (vidro), sobrescrito pelo `minimal.css`. Juntar os dois depois que o visual novo for aprovado.
 - [ ] **Google Play (teste interno):** precisa de conta de desenvolvedor, com taxa única de cerca de US$ 25.
 - [ ] **Lead Finder:** Google Places (exige faturamento), chave da PageSpeed Insights (`PAGESPEED_API_KEY`), apagar a função antiga `lf-search` no painel.

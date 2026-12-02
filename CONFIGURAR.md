@@ -6,7 +6,7 @@ O código de todas as fases está no ar. Faltam só os passos que dependem de vo
 O código está no `main` (GitHub Pages publicado), a migração `20261202_central_app_pessoal.sql` foi aplicada e o agendador já está rodando a cada 5 minutos. As 3 Edge Functions novas (`news-feed`, `central-cron`, `assistant`) estão publicadas.
 
 ## 3. Ligar as notificações (1 min, em cada aparelho)
-Abra a Central > **Dashboard** (pede senha ou biometria) > aba **Ajustes** > Notificações > **Ativar** > **Testar**. No celular, faça isso com o app instalado na tela inicial. Escolha também o horário do resumo da manhã (padrão 7h).
+Abra a Central > toque na sua inicial (canto de cima do Início) > **Ajustes** > Notificações > **Ativar** > **Testar**. No celular, faça isso com o app instalado na tela inicial. Escolha também o horário do resumo da manhã (padrão 7h).
 
 ## 4. Primeiros passos nos módulos
 - **Tempo:** Módulos > Tempo > escolha sua cidade.
@@ -18,7 +18,7 @@ Abra a Central > **Dashboard** (pede senha ou biometria) > aba **Ajustes** > Not
 ## 5. Assistente de IA (opcional, tem custo por uso)
 1. Crie uma chave em https://console.anthropic.com (API Keys) e, em Billing > Limits, defina um teto baixo (ex.: US$ 5/mês).
 2. Supabase > Edge Functions > Secrets > adicione `ANTHROPIC_API_KEY` com a chave.
-3. Na Central, botão **Perguntar à IA** no Início > Ajustes: o limite padrão é 30 perguntas por 24 h.
+3. Na Central, botão **Perguntar à IA** no Início, ícone Ajustes da conversa: o limite padrão é 30 perguntas por 24 h.
 
 Escolhi a API da Anthropic (modelo Haiku, o mais barato) porque era uma decisão em aberto no plano. Para trocar o modelo, crie o secret `ANTHROPIC_MODEL`.
 
@@ -28,7 +28,7 @@ Usa o mesmo projeto do Google Cloud do backup no Drive:
 2. "Tela de consentimento OAuth" > Escopos > adicione `.../auth/calendar.readonly`.
 3. Na Central, Módulos > Agenda Google > Conectar.
 
-Se o backup no Drive ainda não foi configurado, siga primeiro Dashboard > Ajustes > Backup > "Como configurar".
+Se o backup no Drive ainda não foi configurado, siga primeiro Dashboard > Configurar > Backup > "Como configurar".
 
 ## 7. Apps Windows e Android (10 min, uma vez)
 As chaves de assinatura estão no arquivo separado `chaves-central.zip` (**não** coloque esse arquivo no repositório).
@@ -54,7 +54,7 @@ Observações:
 
 ## 8. Senha e acesso
 - A senha só é pedida para abrir o **Dashboard** (clientes, projetos, dinheiro, ajustes). O resto abre direto.
-- Ninguém consegue ver a senha no Supabase (ela fica embaralhada). Para trocar: Dashboard > Ajustes > Segurança > Trocar senha.
+- Ninguém consegue ver a senha no Supabase (ela fica embaralhada). Para trocar: Dashboard > Configurar > Segurança > Trocar senha.
 - Esqueceu a senha: Supabase > Authentication > Users > seu usuário > **Send password recovery**. Depois, a Central pede a **chave de recuperação do cofre** para reabrir as senhas guardadas dos projetos.
 - Salve a senha num gerenciador de senhas e ative a biometria no celular.
 

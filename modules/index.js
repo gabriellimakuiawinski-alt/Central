@@ -27,7 +27,8 @@ const GROUPS = ['Núcleo', 'Negócio', 'Vida e estudos', 'IA e nativo'];
 // atalhos para telas que já existiam na Central, mostrados no hub junto com os módulos
 const CORE = [
   { group: 'Núcleo', name: 'Lembretes', desc: 'Lembretes com horário e notificação', href: '#/lembretes', icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>' },
-  { group: 'Negócio', lock: true, name: 'Dashboard', desc: 'Visão geral, clientes, projetos, Lead Finder, despesas, finanças e ajustes', href: '#/painel', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
+  { group: 'Núcleo', name: 'Ajustes', desc: 'Aparência, tela inicial, notificações e conta', href: '#/ajustes', icon: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>' },
+  { group: 'Negócio', lock: true, name: 'Dashboard', desc: 'Visão geral, clientes, projetos, Lead Finder, despesas, finanças e ajustes do Dashboard', href: '#/painel', icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
 ];
 
 export function init(ctx) { Object.assign(C, ctx); }
@@ -133,11 +134,21 @@ export const actions = Object.assign({}, ...FILES.map((f) => f.actions || {}), p
   'g-search-go': () => { location.hash = '#/m/busca'; },
   'peek-open': (el) => openPeek(el.dataset.id),
   'peek-close': () => closePeek(),
+  'home-layout': () => setLayout(homePrefs().layout === 'roda' ? 'grade' : 'roda', false),
+  'home-set-layout': (el) => setLayout(el.dataset.v === 'grade' ? 'grade' : 'roda', true),
+  'orbit-rot': (el) => { const step = stepDeg(); if (step) rotateTo(Math.round(ROT / step) * step + Number(el.dataset.dir) * step); },
+  'home-move': (el) => changeMods((p) => { const i = p.mods.indexOf(el.dataset.id), j = i + Number(el.dataset.dir); if (i < 0 || j < 0 || j >= p.mods.length) return; [p.mods[i], p.mods[j]] = [p.mods[j], p.mods[i]]; }),
+  'home-reset': () => changeMods((p) => { p.mods = DEF_MODS.slice(); p.layout = 'roda'; }),
 });
 export const forms = Object.assign({}, ...FILES.map((f) => f.forms || {}), {
   'g-search': (f, d) => { S.q = String(d.q || ''); if (location.hash !== '#/m/busca') location.hash = '#/m/busca'; else C.route(); },
 });
-export function onChange(el) { for (const f of [...FILES, push]) if (f.onChange?.(el)) return true; return false; }
+export function onChange(el) {
+  if (el.dataset.actionChange === 'home-mod') {
+    changeMods((p) => { if (el.checked) { if (p.mods.length < MAX_MODS && !p.mods.includes(el.dataset.id)) p.mods.push(el.dataset.id); } else p.mods = p.mods.filter((id) => id !== el.dataset.id); });
+    return true;
+  }
+  for (const f of [...FILES, push]) if (f.onChange?.(el)) return true; return false; }
 export function onInput(el) { for (const f of FILES) if (f.onInput?.(el)) return true; return false; }
 export const pushSettingsHTML = () => (newSchema ? push.settingsHTML() : '<div class="card"><p class="muted small" style="margin:0">As notificações ficam disponíveis depois que o banco receber a atualização do app pessoal (migração 20261202_central_app_pessoal.sql).</p></div>');
 export const focusChip = foco.chipHTML;
@@ -159,6 +170,8 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  gridview: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+  wheel: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="4.5" r="1.8"/><circle cx="18.5" cy="8.2" r="1.8"/><circle cx="18.5" cy="15.8" r="1.8"/><circle cx="12" cy="19.5" r="1.8"/><circle cx="5.5" cy="15.8" r="1.8"/><circle cx="5.5" cy="8.2" r="1.8"/>',
   spark: '<path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
 };
 const pad = (n) => String(n).padStart(2, '0');
@@ -194,64 +207,194 @@ const CHEV = '<svg class="g-chev" viewBox="0 0 8 13" aria-hidden="true"><path d=
 function row(href, icon, title, sub = '', detail = '', cls = '') {
   return `<a class="g-row ${cls}" href="${href}"><span class="g-ic">${SVG(icon)}</span><span class="g-main"><span class="g-t">${e(title)}</span>${sub ? `<span class="g-s">${e(sub)}</span>` : ''}</span>${detail ? `<span class="g-d ${/^[\d:°]/.test(detail) ? 'big' : ''}">${e(detail)}</span>` : ''}${CHEV}</a>`;
 }
-/* ---------- bolhas em órbita do Início ---------- */
-const BUBBLES = [
-  ['tempo', 'Tempo', '#/m/tempo', '<path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.5A3.3 3.3 0 0117 18z"/>'],
-  ['agenda', 'Agenda', '#/m/agenda', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>'],
-  ['noticias', 'Notícias', '#/m/noticias', '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 9h8M8 13h8M8 16h5"/>'],
-  ['projetos', 'Projetos', '#/m/projetos', '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>'],
-  ['lembretes', 'Lembretes', '#/lembretes', '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>'],
-  ['alarme', 'Alarme', '#/m/alarme', '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4L3 6M19 4l2 2"/>'],
+/* ---------- bolhas do Início: catálogo, preferências, roda ---------- */
+const CATALOG = [
+  { id: 'tempo', name: 'Tempo', href: '#/m/tempo', icon: '<path d="M7 18a4 4 0 010-8 5.5 5.5 0 0110.6 1.5A3.3 3.3 0 0117 18z"/>' },
+  { id: 'agenda', name: 'Agenda', href: '#/m/agenda', icon: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>' },
+  { id: 'noticias', name: 'Notícias', href: '#/m/noticias', icon: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 9h8M8 13h8M8 16h5"/>' },
+  { id: 'projetos', name: 'Projetos', href: '#/m/projetos', icon: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>' },
+  { id: 'lembretes', name: 'Lembretes', href: '#/lembretes', icon: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>' },
+  { id: 'alarme', name: 'Alarme', href: '#/m/alarme', icon: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4L3 6M19 4l2 2"/>' },
+  { id: 'treino', name: 'Treino', href: '#/m/treino', icon: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>' },
+  { id: 'escola', name: 'Escola', href: '#/m/escola', icon: '<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z"/><path d="M12 6v14"/>' },
+  { id: 'foco', name: 'Foco', href: '#/m/foco', icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r=".8"/>' },
+  { id: 'habitos', name: 'Hábitos', href: '#/m/habitos', icon: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.5l2.6 2.6 4.6-5"/>' },
+  { id: 'notas', name: 'Notas', href: '#/m/notas', icon: '<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/>' },
+  { id: 'atalhos', name: 'Atalhos', href: '#/m/atalhos', icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>' },
 ];
-let PEEKS = {};
+const catOf = (id) => CATALOG.find((c) => c.id === id);
+const DEF_MODS = ['tempo', 'agenda', 'noticias', 'projetos', 'lembretes', 'alarme'];
+const MAX_MODS = 8;
+const HKEY = 'central.home';
+// Preferências da tela inicial (ficam só neste aparelho): módulos nas bolhas, ordem, jeito de mostrar e giro da roda.
+function homePrefs() {
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(HKEY) || 'null'); } catch { /* sem preferências */ }
+  const mods = Array.isArray(p?.mods) ? [...new Set(p.mods.filter((id) => catOf(id)))].slice(0, MAX_MODS) : DEF_MODS.slice();
+  return { mods, layout: p?.layout === 'grade' ? 'grade' : 'roda', rot: Number.isFinite(p?.rot) ? p.rot : 0 };
+}
+function savePrefs(p) { try { localStorage.setItem(HKEY, JSON.stringify(p)); } catch { /* modo privado */ } }
+let ROT = homePrefs().rot;
+let enterNext = true; // a entrada animada roda só ao chegar no Início, não a cada redesenho
+window.addEventListener('hashchange', () => { enterNext = true; });
+const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';
+
+// posição de cada bolha na roda (raio 132 px, a primeira no topo)
+const RADIUS = 132;
+const posOf = (i, n, rot) => { const a = ((-90 + (i * 360) / n + rot) * Math.PI) / 180; return [Math.cos(a) * RADIUS, Math.sin(a) * RADIUS]; };
+function applyRot() {
+  const orb = document.querySelector('.orbit[data-layout="roda"]');
+  if (!orb) return;
+  const els = orb.querySelectorAll('.ob-pos'), n = els.length;
+  els.forEach((el, i) => { const [x, y] = posOf(i, n, ROT); el.style.setProperty('--x', x.toFixed(1) + 'px'); el.style.setProperty('--y', y.toFixed(1) + 'px'); });
+}
+const stepDeg = () => { const n = Number(document.querySelector('.orbit[data-layout="roda"]')?.dataset.n || 0); return n > 1 ? 360 / n : 0; };
+let anim = 0;
+function persistRot() { ROT = ((ROT % 360) + 360) % 360; const p = homePrefs(); p.rot = ROT; savePrefs(p); }
+function rotateTo(target) {
+  cancelAnimationFrame(anim);
+  const from = ROT;
+  if (calmMotion()) { ROT = target; applyRot(); persistRot(); return; }
+  const t0 = performance.now(), dur = 520;
+  const tick = (now) => {
+    const k = Math.min(1, (now - t0) / dur), ease = 1 - Math.pow(1 - k, 3);
+    ROT = from + (target - from) * ease; applyRot();
+    if (k < 1) anim = requestAnimationFrame(tick); else persistRot();
+  };
+  anim = requestAnimationFrame(tick);
+}
+// arrastar para o lado gira a roda (a rolagem vertical da página continua normal: touch-action: pan-y)
+let drag = null;
+document.addEventListener('pointerdown', (ev) => {
+  const orb = ev.target.closest?.('.orbit[data-layout="roda"]');
+  if (!orb || ev.target.closest('.rot') || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+  cancelAnimationFrame(anim);
+  drag = { orb, id: ev.pointerId, x0: ev.clientX, lx: ev.clientX, t: performance.now(), v: 0, moved: false, rot0: ROT };
+});
+document.addEventListener('pointermove', (ev) => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const dx = ev.clientX - drag.x0;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 8) return;
+    drag.moved = true; drag.orb.classList.add('drag');
+    try { drag.orb.setPointerCapture(ev.pointerId); } catch { /* sem captura */ }
+  }
+  const now = performance.now(), dt = Math.max(now - drag.t, 1);
+  drag.v = 0.7 * drag.v + 0.3 * (((ev.clientX - drag.lx) * 0.45) / dt);
+  drag.lx = ev.clientX; drag.t = now;
+  ROT = drag.rot0 + dx * 0.45;
+  applyRot();
+});
+const endDrag = (ev) => {
+  if (!drag || ev.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  d.orb.classList.remove('drag');
+  if (!d.moved) return;
+  const step = stepDeg();
+  if (step) rotateTo(Math.round((ROT + d.v * 240) / step) * step);
+};
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+document.addEventListener('keydown', (ev) => {
+  if ((ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') || !ev.target.closest?.('.orbit[data-layout="roda"]')) return;
+  const step = stepDeg();
+  if (!step) return;
+  ev.preventDefault();
+  rotateTo(Math.round(ROT / step) * step + (ev.key === 'ArrowRight' ? step : -step));
+});
+// troca roda ⇄ grade; com View Transitions as bolhas "viajam" até o novo lugar
+function setLayout(layout, inSettings) {
+  const p = homePrefs();
+  if (p.layout === layout) return;
+  p.layout = layout; savePrefs(p);
+  if (document.startViewTransition && !calmMotion() && !inSettings) {
+    const root = document.documentElement;
+    root.classList.add('vt-layout');
+    const t = document.startViewTransition(() => { C.rerender(); });
+    t.finished.finally(() => root.classList.remove('vt-layout'));
+  } else { enterNext = !inSettings; C.rerender(); }
+}
+function changeMods(fn) {
+  const p = homePrefs();
+  fn(p);
+  p.mods = p.mods.slice(0, MAX_MODS); p.rot = 0; ROT = 0;
+  savePrefs(p); C.rerender();
+}
+
+/* ---------- bolhas: dados de cada módulo ---------- */
 const hmShort = (d) => `${d.getHours()}h${d.getMinutes() ? pad(d.getMinutes()) : ''}`;
-// texto curto e valor de cada bolha, calculados com os dados que o app já tem carregado
-function bubbleData() {
-  const ok = (id) => !failed.has(id), t = today(), out = {};
-  const off = { sub: '—', value: '—', text: 'Este módulo ainda precisa ser configurado.' };
-  if (!ok('tempo')) out.tempo = off;
-  else {
+// cada função devolve o texto curto da bolha (sub), o valor da janelinha, o título e o texto
+const failedInfo = { sub: '—', value: '—', text: 'Este módulo ainda precisa ser configurado.' };
+const DATA = {
+  tempo() {
     const wx = tempo.weatherNow();
-    if (wx.needCity) out.tempo = { sub: 'cidade', value: '—', text: 'Escolha sua cidade para ver a previsão.' };
-    else if (wx.temp != null) out.tempo = { sub: `${wx.temp}°`, value: `${wx.temp}°`, title: `Tempo${wx.city ? ' em ' + wx.city : ''}`, text: `${wx.text}, máxima de ${wx.max}° e mínima de ${wx.min}°. Chance de chuva: ${wx.rain}%.` };
-    else out.tempo = { sub: wx.loading ? '…' : '—', value: '—', text: wx.loading ? 'Carregando a previsão…' : 'Previsão indisponível agora.' };
-  }
-  if (!ok('agenda')) out.agenda = off;
-  else {
-    const evs = gcalCached() ? eventsOn(t) : null;
-    out.agenda = !gcalCached()
-      ? { sub: 'conectar', value: '—', title: 'Agenda de hoje', text: 'Conecte o Google Agenda para ver seus compromissos aqui.' }
-      : { sub: evs.length ? `${evs.length} hoje` : 'livre', value: String(evs.length), title: 'Agenda de hoje', text: evs.length ? evs.slice(0, 4).map((ev) => `${ev.allDay ? 'Dia todo' : hmShort(new Date(ev.start))} ${ev.title}`).join(' · ') : 'Nenhum compromisso hoje.' };
-  }
-  if (!ok('noticias')) out.noticias = off;
-  else {
+    if (wx.needCity) return { sub: 'cidade', value: '—', text: 'Escolha sua cidade para ver a previsão.' };
+    if (wx.temp != null) return { sub: `${wx.temp}°`, value: `${wx.temp}°`, title: `Tempo${wx.city ? ' em ' + wx.city : ''}`, text: `${wx.text}, máxima de ${wx.max}° e mínima de ${wx.min}°. Chance de chuva: ${wx.rain}%.` };
+    return { sub: wx.loading ? '…' : '—', value: '—', text: wx.loading ? 'Carregando a previsão…' : 'Previsão indisponível agora.' };
+  },
+  agenda() {
+    if (!gcalCached()) return { sub: 'conectar', value: '—', title: 'Agenda de hoje', text: 'Conecte o Google Agenda para ver seus compromissos aqui.' };
+    const evs = eventsOn(today());
+    return { sub: evs.length ? `${evs.length} hoje` : 'livre', value: String(evs.length), title: 'Agenda de hoje', text: evs.length ? evs.slice(0, 4).map((ev) => `${ev.allDay ? 'Dia todo' : hmShort(new Date(ev.start))} ${ev.title}`).join(' · ') : 'Nenhum compromisso hoje.' };
+  },
+  noticias() {
     const n = newsInfo();
-    out.noticias = { sub: n.count != null ? `${n.count} itens` : n.sources ? `${n.sources} fontes` : 'abrir', value: n.count != null ? String(n.count) : '—', title: 'Notícias',
+    return { sub: n.count != null ? `${n.count} itens` : n.sources ? `${n.sources} fontes` : 'abrir', value: n.count != null ? String(n.count) : '—', title: 'Notícias',
       text: n.count != null ? `${n.count} manchetes das suas fontes.` : n.sources ? `${n.sources} fonte${n.sources > 1 ? 's' : ''} cadastrada${n.sources > 1 ? 's' : ''}. Abra para ver as manchetes.` : 'Adicione fontes para ver as manchetes.' };
-  }
-  if (!ok('projetos')) out.projetos = off;
-  else {
+  },
+  projetos() {
     const gp = M.ghProjects || [], novos = gp.filter((g) => g.is_new).length;
-    out.projetos = { sub: gp.length ? `${gp.length} sites` : 'abrir', value: String(gp.length), title: 'Projetos pessoais', text: gp.length ? `${gp.length} projeto${gp.length > 1 ? 's' : ''} com GitHub Pages nas suas contas${novos ? `, ${novos} novo${novos > 1 ? 's' : ''}` : ''}.` : 'Nenhum projeto detectado ainda.' };
-  }
-  {
+    return { sub: gp.length ? `${gp.length} sites` : 'abrir', value: String(gp.length), title: 'Projetos pessoais', text: gp.length ? `${gp.length} projeto${gp.length > 1 ? 's' : ''} com GitHub Pages nas suas contas${novos ? `, ${novos} novo${novos > 1 ? 's' : ''}` : ''}.` : 'Nenhum projeto detectado ainda.' };
+  },
+  lembretes() {
     const open = (C.reminders() || []).filter((r) => !r.done_at).sort((a, b) => String(a.due_on).localeCompare(String(b.due_on)));
-    out.lembretes = { sub: open.length ? `${open.length} aberto${open.length > 1 ? 's' : ''}` : 'nenhum', value: String(open.length), title: 'Lembretes', text: open.length ? `${open.length} em aberto. Próximo: ${open[0].title}.` : 'Nenhum lembrete em aberto.' };
-  }
-  if (!ok('alarme')) out.alarme = off;
-  else {
+    return { sub: open.length ? `${open.length} aberto${open.length > 1 ? 's' : ''}` : 'nenhum', value: String(open.length), title: 'Lembretes', text: open.length ? `${open.length} em aberto. Próximo: ${open[0].title}.` : 'Nenhum lembrete em aberto.' };
+  },
+  alarme() {
     const list = (M.alarms || []).filter((a) => a.active).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     const nx = list.find((a) => a.hour * 60 + a.minute >= nowMin) || list[0];
-    out.alarme = nx ? { sub: `${nx.hour}:${pad(nx.minute)}`, value: `${nx.hour}:${pad(nx.minute)}`, title: 'Alarme', text: `${nx.label || 'Alarme'}, ${nx.hour * 60 + nx.minute >= nowMin ? 'hoje' : 'amanhã'} às ${pad(nx.hour)}:${pad(nx.minute)}.` } : { sub: '—', value: '—', title: 'Alarme', text: 'Nenhum alarme salvo.' };
-  }
-  return out;
+    return nx ? { sub: `${nx.hour}:${pad(nx.minute)}`, value: `${nx.hour}:${pad(nx.minute)}`, title: 'Alarme', text: `${nx.label || 'Alarme'}, ${nx.hour * 60 + nx.minute >= nowMin ? 'hoje' : 'amanhã'} às ${pad(nx.hour)}:${pad(nx.minute)}.` } : { sub: '—', value: '—', title: 'Alarme', text: 'Nenhum alarme salvo.' };
+  },
+  treino() {
+    const tr = treino.todayInfo();
+    return tr.names.length ? { sub: tr.doneExercises ? `${tr.doneExercises}/${tr.exercises}` : `${tr.exercises} exerc.`, value: String(tr.exercises), title: 'Treino de hoje', text: `${tr.names.join(' + ')}: ${tr.exercises} exercício${tr.exercises > 1 ? 's' : ''}${tr.doneExercises ? `, ${tr.doneExercises} feito${tr.doneExercises > 1 ? 's' : ''}` : ''}.` } : { sub: 'descanso', value: '—', title: 'Treino de hoje', text: 'Nenhum treino marcado para hoje.' };
+  },
+  escola() {
+    const tk = (M.schoolTasks || []).filter((x) => x.status !== 'entregue' && x.due_on).sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+    if (!tk) return { sub: 'em dia', value: '—', title: 'Escola', text: 'Nenhum prazo em aberto.' };
+    const d = Math.round((new Date(tk.due_on + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
+    const when = d < 0 ? 'atrasado' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `${d} dias`;
+    return { sub: when, value: d < 0 ? '!' : String(Math.max(d, 0)), title: 'Escola', text: `Próximo prazo: ${tk.title} (${when}).` };
+  },
+  foco() {
+    const f = foco.running(), m = foco.todayMinutes();
+    return { sub: f ? (f.mode === 'pausa' ? 'pausa' : 'focando') : `${m} min`, value: `${m}m`, title: 'Foco', text: f ? (f.mode === 'pausa' ? 'Você está em pausa.' : 'Sessão de foco em andamento.') : `Tempo focado hoje: ${m} min.` };
+  },
+  habitos() {
+    const hb = habitos.todayInfo();
+    return hb.total ? { sub: `${hb.done}/${hb.total}`, value: `${hb.done}/${hb.total}`, title: 'Hábitos', text: `${hb.done} de ${hb.total} hábitos feitos hoje. Nível ${hb.level}.` } : { sub: 'abrir', value: '—', title: 'Hábitos', text: 'Nenhum hábito cadastrado.' };
+  },
+  notas() { const n = (M.notes || []).length; return { sub: `${n} nota${n === 1 ? '' : 's'}`, value: String(n), title: 'Notas', text: n ? `${n} nota${n > 1 ? 's' : ''} salva${n > 1 ? 's' : ''}.` : 'Nenhuma nota ainda.' }; },
+  atalhos() { const n = (M.shortcuts || []).length; return { sub: `${n} link${n === 1 ? '' : 's'}`, value: String(n), title: 'Atalhos', text: n ? `${n} atalho${n > 1 ? 's' : ''} salvo${n > 1 ? 's' : ''}.` : 'Nenhum atalho ainda.' }; },
+};
+function bubbleData(id) {
+  if (failed.has(id)) return failedInfo;
+  try { return DATA[id](); } catch (err) { console.warn('bolha', id, err); return failedInfo; }
 }
-function closePeek() { document.getElementById('peek')?.remove(); }
+let PEEKS = {};
+function closePeek(now) {
+  const el = document.getElementById('peek');
+  if (!el) return;
+  if (now === true || calmMotion()) { el.remove(); return; }
+  if (el.classList.contains('out')) return;
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 180);
+}
 function openPeek(id) {
   const d = PEEKS[id];
   if (!d) return;
-  closePeek();
+  closePeek(true);
   const el = document.createElement('div');
   el.id = 'peek'; el.className = 'peek';
   el.innerHTML = `<button class="peek-bg" data-action="peek-close" aria-label="Fechar"></button><div class="peek-card" role="dialog" aria-modal="true" aria-label="${e(d.title)}">
@@ -262,7 +405,27 @@ function openPeek(id) {
   el.querySelector('.peek-x').focus();
 }
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closePeek(); });
-window.addEventListener('hashchange', closePeek);
+window.addEventListener('hashchange', () => closePeek(true));
+
+/* ---------- ajustes da tela inicial (mostrados em Ajustes) ---------- */
+export function homeSettingsHTML() {
+  const p = homePrefs();
+  const order = [...p.mods, ...CATALOG.map((c) => c.id).filter((id) => !p.mods.includes(id))];
+  const full = p.mods.length >= MAX_MODS;
+  const arrow = (dir) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dir < 0 ? 'M6 14l6-6 6 6' : 'M6 10l6 6 6-6'}"/></svg>`;
+  const rows = order.map((id) => {
+    const c = catOf(id), on = p.mods.includes(id), i = p.mods.indexOf(id);
+    return `<div class="hm-row ${on ? '' : 'off'}"><span class="hm-ic ob-${id}">${SVG(c.icon)}</span><span class="hm-n">${e(c.name)}</span>
+      ${on ? `<button class="hm-mv" data-action="home-move" data-id="${id}" data-dir="-1" aria-label="Subir ${e(c.name)}" ${i === 0 ? 'disabled' : ''}>${arrow(-1)}</button><button class="hm-mv" data-action="home-move" data-id="${id}" data-dir="1" aria-label="Descer ${e(c.name)}" ${i === p.mods.length - 1 ? 'disabled' : ''}>${arrow(1)}</button>` : ''}
+      <input class="hm-sw" type="checkbox" role="switch" data-action-change="home-mod" data-id="${id}" ${on ? 'checked' : ''} ${!on && full ? 'disabled' : ''} aria-label="Mostrar ${e(c.name)} na tela inicial"></div>`;
+  }).join('');
+  return `<div class="card stack">
+    <div class="ap-row"><div><div class="t" style="font-weight:600">Como mostrar</div><div class="muted small">Roda gira com o dedo; grade é uma lista organizada.</div></div>
+      <div class="tabs"><button class="tab ${p.layout === 'roda' ? 'on' : ''}" data-action="home-set-layout" data-v="roda">Roda</button><button class="tab ${p.layout === 'grade' ? 'on' : ''}" data-action="home-set-layout" data-v="grade">Grade</button></div></div>
+    <div><div class="t" style="font-weight:600">Módulos na tela inicial</div><div class="muted small">Escolha até ${MAX_MODS} e use as setas para mudar a ordem. Vale para este aparelho.${full ? ' Limite atingido: desmarque um para adicionar outro.' : ''}</div></div>
+    <div class="hm-list">${rows}</div>
+    <button class="btn sm" data-action="home-reset">Restaurar padrão</button></div>`;
+}
 
 export function home() {
   const st = C.settings() || {};
@@ -273,17 +436,19 @@ export function home() {
   const ok = (id) => !failed.has(id);
   const t = today(), tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
   const date = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const enter = enterNext; enterNext = false;
+  const prefs = homePrefs(), n = prefs.mods.length;
 
-  // bolhas em órbita + botão grande da IA
-  const bd = bubbleData();
+  // bolhas (roda ou grade) + botão grande da IA
   PEEKS = {};
-  const bubbles = BUBBLES.map(([id, name, href, icon]) => {
-    const d = bd[id];
-    PEEKS[id] = { name, href, title: d.title || name, text: d.text, value: d.value };
-    return `<div class="ob-pos ob-pos-${id}"><button class="ob ob-${id}" data-action="peek-open" data-id="${id}" aria-label="${name}, ${e(d.sub)}"><span class="ob-hl" aria-hidden="true"></span>${SVG(icon)}<span class="ob-n">${name}</span><span class="ob-s">${e(d.sub)}</span></button></div>`;
+  const bubbles = prefs.mods.map((id, i) => {
+    const c = catOf(id), d = bubbleData(id), [x, y] = posOf(i, n, ROT);
+    PEEKS[id] = { name: c.name, href: c.href, title: d.title || c.name, text: d.text, value: d.value };
+    return `<div class="ob-pos" style="--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--i:${i};view-transition-name:ob-${id}"><button class="ob ob-${id}" data-action="peek-open" data-id="${id}" aria-label="${c.name}, ${e(d.sub)}"><span class="ob-hl" aria-hidden="true"></span>${SVG(c.icon)}<span class="ob-n">${c.name}</span><span class="ob-s">${e(d.sub)}</span></button></div>`;
   }).join('');
-  const ai = ok('assistente') ? `<div class="ai-pos"><span class="ai-ring" aria-hidden="true"></span><span class="ai-ring r2" aria-hidden="true"></span><button class="ai-big" data-action="ai-open" aria-label="Perguntar à IA"><span class="ob-hl" aria-hidden="true"></span>${SVG(ICONS.spark)}<span>Perguntar à IA</span></button></div>` : '';
-  const orbit = `<div class="orbit"><span class="orbit-ring" aria-hidden="true"></span>${ai}${bubbles}</div>`;
+  const ai = ok('assistente') ? `<div class="ai-pos" style="view-transition-name:ob-ai"><span class="ai-ring" aria-hidden="true"></span><span class="ai-ring r2" aria-hidden="true"></span><button class="ai-big" data-action="ai-open" aria-label="Perguntar à IA"><span class="ob-hl" aria-hidden="true"></span>${SVG(ICONS.spark)}<span>Perguntar à IA</span></button></div>` : '';
+  const rot = n > 1 ? `<button class="rot rot-l" data-action="orbit-rot" data-dir="-1" aria-label="Girar a roda para a esquerda">${SVG('<path d="M14 6l-6 6 6 6"/>')}</button><button class="rot rot-r" data-action="orbit-rot" data-dir="1" aria-label="Girar a roda para a direita">${SVG('<path d="M10 6l6 6-6 6"/>')}</button>` : '';
+  const orbit = `<div class="orbit" data-layout="${prefs.layout}" data-n="${n}"><span class="orbit-ring" aria-hidden="true"></span>${ai}${bubbles}${rot}</div>`;
 
   // cartão "Hoje": lembretes de hoje e amanhã (e atrasados), com marcar como feito
   const dayLbl = (r) => (r.due_on < t ? 'Atrasado' : r.due_on === t ? 'Hoje' : 'Amanhã');
@@ -297,10 +462,10 @@ export function home() {
     return `<button class="hj-row" data-action="rem-done" data-id="${r.id}" aria-pressed="${done}"><span class="hj-ring ${done ? 'on' : ''}">${done ? CHECK : ''}</span><span class="hj-t"><span class="hj-title ${done ? 'done' : ''}">${e(r.title)}</span><span class="hj-w ${r.due_on < t && !done ? 'late' : ''}">${dayLbl(r)}${r.remind_at ? ', ' + hmShort(new Date(r.remind_at)) : ''}</span></span></button>`;
   }).join('');
 
-  // resumo do dia (o que não está nas bolhas)
+  // resumo do dia
   const rows = [];
-  const n = nextUp();
-  if (n) rows.push(row(n.href, ICONS.bell, n.title, `${n.kind} · ${n.at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`, n.timed ? hhmm(n.at) : untilText(n)));
+  const nx = nextUp();
+  if (nx) rows.push(row(nx.href, ICONS.bell, nx.title, `${nx.kind} · ${nx.at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`, nx.timed ? hhmm(nx.at) : untilText(nx)));
   if (ok('treino')) {
     const tr = treino.todayInfo();
     rows.push(row('#/m/treino', treino.mod.icon, tr.names.length ? tr.names.join(' + ') : 'Descanso', tr.names.length ? 'Treino de hoje' : 'Nenhum treino marcado hoje', tr.names.length ? (tr.doneExercises ? `${tr.doneExercises}/${tr.exercises}` : `${tr.exercises} exerc.`) : ''));
@@ -311,13 +476,15 @@ export function home() {
   }
   if (ok('habitos')) { const hb = habitos.todayInfo(); if (hb.total) rows.push(row('#/m/habitos', byId.habitos.icon, 'Hábitos', `Nível ${hb.level}`, `${hb.done} de ${hb.total}`)); }
   if (ok('foco')) { const f = foco.running(), fm = foco.todayMinutes(); rows.push(row('#/m/foco', foco.mod.icon, 'Foco', f ? (f.mode === 'pausa' ? 'Em pausa' : 'Focando agora') : 'Tempo focado hoje', `${fm} min`)); }
-  const quick = [['notas', 'Notas'], ['atalhos', 'Atalhos']].filter(([id]) => ok(id));
-  return `<div class="home">
+  const quick = [['notas', 'Notas'], ['atalhos', 'Atalhos'], ['agenda', 'Agenda'], ['noticias', 'Notícias']].filter(([id]) => ok(id) && !prefs.mods.includes(id));
+  const toGrid = prefs.layout === 'roda';
+  return `<div class="home${enter ? ' enter' : ''}">
     <header class="h-top">
       <div><div class="eyebrow">${e(date)}</div><h1>${greet}, ${e(nm)}</h1></div>
       <div class="row">
+        <button class="iconbtn" data-action="home-layout" aria-label="${toGrid ? 'Mostrar os módulos em grade' : 'Mostrar os módulos em roda'}">${SVG(toGrid ? ICONS.gridview : ICONS.wheel)}</button>
         <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}">${SVG(light ? ICONS.moon : ICONS.sun)}</button>
-        <a class="h-avatar" href="#/config" aria-label="Perfil e ajustes">${e(nm.charAt(0).toUpperCase())}</a>
+        <a class="h-avatar" href="#/ajustes" aria-label="Ajustes">${e(nm.charAt(0).toUpperCase())}</a>
       </div>
     </header>
     ${orbit}

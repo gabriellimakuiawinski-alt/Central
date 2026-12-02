@@ -264,7 +264,7 @@ async function afterUnlock() {
 // Abas do Dashboard (tudo que é de sites e dinheiro, atrás da senha)
 function dashTabs(a, id) {
   const cur = a === 'm' ? 'm/' + id : a === 'doc' ? 'projetos' : a;
-  const tabs = [['painel', 'Visão geral'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['leads', 'Lead Finder'], ['despesas', 'Despesas'], ['m/financas', 'Finanças'], ['m/seguranca', 'Segurança'], ['config', 'Ajustes']];
+  const tabs = [['painel', 'Visão geral'], ['clientes', 'Clientes'], ['projetos', 'Projetos'], ['leads', 'Lead Finder'], ['despesas', 'Despesas'], ['m/financas', 'Finanças'], ['m/seguranca', 'Segurança'], ['config', 'Configurar']];
   return `<nav class="dash-tabs" aria-label="Dashboard">${tabs.map(([k, n]) => `<a href="#/${k}" class="${cur === k ? 'on' : ''}">${n}</a>`).join('')}<button class="dash-lock" data-action="lock" title="Bloquear o Dashboard" aria-label="Bloquear o Dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button></nav>`;
 }
 // Rotas que mostram dinheiro, clientes ou ajustes da conta
@@ -275,7 +275,7 @@ function vLocked(a) {
   const bio = !!V.deviceInfo();
   // no celular com biometria, abre o pedido sozinho (no máximo uma vez a cada 20 s)
   if (bio && Date.now() - bioTried > 20000) { bioTried = Date.now(); setTimeout(() => unlockBio(true), 250); }
-  const what = { painel: 'o Dashboard', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
+  const what = { painel: 'o Dashboard', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes do Dashboard', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
   return `<div class="center-in"><form class="card auth stack locked-card" data-form="unlock">
     <div class="lock-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
     <div><h2 style="margin:0">Dashboard protegido</h2><p class="muted" style="margin:4px 0 0">Para ver ${what}, confirme que é você.</p></div>
@@ -471,6 +471,7 @@ function route() {
     else if (a === 'projetos') html = id ? vProject(id) : vProjects();
     else if (a === 'despesas') html = vExpenses();
     else if (a === 'config') html = vSettings();
+    else if (a === 'ajustes') html = vGeneral();
     else if (a === 'doc') html = vDoc(id);
     else if (a === 'leads') html = LF.view(id);
     else if (a === 'lembretes') html = vReminders();
@@ -1101,13 +1102,10 @@ function vAppearance() {
   const seg = (list, cur, action) => `<div class="tabs">${list.map(([k, n]) => `<button class="tab ${cur === k ? 'on' : ''}" data-action="${action}" data-v="${k}">${n}</button>`).join('')}</div>`;
   return `<div class="section"><h2>Aparência</h2></div>
   <div class="card stack">
-    <div><div class="t" style="font-weight:600">Cores</div><div class="muted small">Vale para este aparelho.</div>
-      <div class="sty-grid">${T.STYLES.map(([k, n]) => `<button class="sty ${t.style === k ? 'on' : ''}" data-action="set-style" data-v="${k}" aria-pressed="${t.style === k}">
-        <div class="pv" data-style="${k}" data-mode="${t.resolved}"><i>Aa</i><i></i><i></i><i></i><i></i></div><div class="nm">${n}</div></button>`).join('')}</div></div>
-    <div><div class="t" style="font-weight:600">Fonte</div>
-      <div class="fnt-grid">${T.FONTS.map(([k, n, ds]) => `<button class="fnt ${t.font === k ? 'on' : ''}" data-action="set-font" data-v="${k}" data-font="${k}" aria-pressed="${t.font === k}"><b>${n}</b><span>${ds}</span></button>`).join('')}</div></div>
     <div class="ap-row"><div><div class="t" style="font-weight:600">Tema</div><div class="muted small">Automático segue o aparelho.</div></div>${seg(T.MODES, t.mode, 'set-mode')}</div>
-    <div class="ap-row"><div><div class="t" style="font-weight:600">Movimento do fundo</div><div class="muted small">Parado gasta menos bateria.</div></div>${seg(T.MOTIONS, t.motion, 'set-motion')}</div>
+    <div><div class="t" style="font-weight:600">Cor de destaque</div><div class="muted small">Vale para este aparelho.</div>
+      <div class="acc-row">${T.ACCENTS.map(([k, n]) => `<button class="acc ${t.accent === k ? 'on' : ''}" data-action="set-accent" data-v="${k}" aria-pressed="${t.accent === k}"><i class="acc-dot acc-${k}" aria-hidden="true"></i><span>${n}</span></button>`).join('')}</div></div>
+    <div class="ap-row"><div><div class="t" style="font-weight:600">Animações</div><div class="muted small">Paradas gastam menos bateria e deixam tudo mais quieto.</div></div>${seg(T.MOTIONS, t.motion, 'set-motion')}</div>
   </div>`;
 }
 function setTheme(k, v, el, ev) {
@@ -1119,11 +1117,29 @@ function setTheme(k, v, el, ev) {
   route();
   scrollTo(0, y);
 }
+// Ajustes gerais (sem senha): aparência, tela inicial, notificações e conta
+function vGeneral() {
+  const chev = '<svg class="g-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>';
+  return `<div class="page-h"><h1>Ajustes</h1></div>
+  ${vAppearance()}
+  <div class="section"><h2>Tela inicial</h2></div>
+  ${MOD.homeSettingsHTML()}
+  <div class="section"><h2>Notificações</h2></div>
+  ${MOD.pushSettingsHTML()}
+  <div class="section"><h2>Dashboard</h2></div>
+  <a class="card item" href="#/config"><div><div class="t">Ajustes do Dashboard</div><div class="muted small">Dados de orçamento e Pix, metas, segurança e backup.${S.dk ? '' : ' Pede senha ou biometria.'}</div></div>${chev}</a>
+  <div class="section"><h2>Conta</h2></div>
+  <div class="card stack">
+    <div class="item"><div><div class="t">${esc(S.user?.email || '')}</div><div class="muted small">Sair apaga a biometria deste aparelho.</div></div><button class="btn sm danger" data-action="logout">Sair</button></div>
+    ${S.dk ? '<div class="item"><div><div class="t">Bloquear o Dashboard</div><div class="muted small">Os módulos pessoais continuam abertos.</div></div><button class="btn sm" data-action="lock">Bloquear</button></div>' : ''}
+  </div>`;
+}
+// Ajustes do Dashboard (atrás da senha): negócio, segurança e backup
 function vSettings() {
   const st = S.settings || {};
   const bio = V.deviceInfo();
-  return `<div class="page-h"><h1>Ajustes</h1></div>
-  ${vAppearance()}
+  return `<div class="page-h"><h1>Ajustes do Dashboard</h1><a class="btn sm" href="#/ajustes">Ajustes gerais</a></div>
+  <p class="muted small" style="margin:0 4px 6px">Aparência, tela inicial, notificações e conta ficam em Ajustes gerais, sem senha.</p>
   <div class="section"><h2>Dados para orçamento e contrato</h2></div>
   <form class="card stack" data-form="settings">
     <label>Seu nome / marca<input name="business_name" value="${esc(st.business_name || '')}"></label>
@@ -1132,8 +1148,6 @@ function vSettings() {
     <div class="two"><label>Cidade (vai no Pix)<input name="pix_city" maxlength="40" value="${esc(st.pix_city || '')}" placeholder="São Paulo"></label><label>Meta de faturamento por mês (R$)<input name="monthly_goal" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(st.monthly_goal ?? '')}"></label></div>
     <label>Checklist de entrega (um item por linha)<textarea name="checklist_template" rows="8">${esc((Array.isArray(st.checklist_template) && st.checklist_template.length ? st.checklist_template : X.DEFAULT_CHECKLIST).join('\n'))}</textarea></label>
     <button class="btn primary">Salvar</button></form>
-  <div class="section"><h2>Notificações</h2></div>
-  ${MOD.pushSettingsHTML()}
   <div class="section"><h2>Segurança</h2></div>
   <div class="card stack">
     <div class="item"><div><div class="t">Biometria neste aparelho</div><div class="muted small">${bio ? 'Ativa (' + (bio.mode === 'prf' ? 'chave protegida pelo aparelho' : 'atalho de acesso') + '). O login normal continua valendo.' : 'Atalho para abrir o app com digital ou rosto.'}</div></div>
@@ -1146,9 +1160,7 @@ function vSettings() {
   ${vDrive(st)}
   <div class="card stack" style="margin-top:12px"><p class="muted small" style="margin:0">Gera um arquivo com todos os dados (senhas continuam criptografadas). No celular, escolha “Drive” no menu de compartilhar para guardar lá.</p><button class="btn" data-action="export">Exportar tudo</button>
     <p class="muted small" style="margin:0">Restaurar: lê um arquivo de backup e recoloca os registros (mescla com o que já existe, não apaga nada). Senhas só abrem se o backup for da mesma conta/cofre.</p>
-    <label class="btn" style="text-align:center;cursor:pointer">Restaurar de arquivo<input type="file" accept="application/json,.json" data-action-change="restore-file" hidden></label></div>
-  <div class="section"><h2>Conta</h2></div>
-  <div class="card item"><div><div class="t">${esc(S.user?.email || '')}</div><div class="muted small">Sair apaga a biometria deste aparelho.</div></div><button class="btn sm danger" data-action="logout">Sair</button></div>`;
+    <label class="btn" style="text-align:center;cursor:pointer">Restaurar de arquivo<input type="file" accept="application/json,.json" data-action-change="restore-file" hidden></label></div>`;
 }
 function vDrive(st) {
   const redirect = X.driveRedirect();
@@ -1228,6 +1240,7 @@ async function restoreBackup(file) {
 /* ============ ações (cliques) ============ */
 const act = {
   'set-style': (el, ev) => setTheme('style', el.dataset.v, el, ev),
+  'set-accent': (el, ev) => setTheme('accent', el.dataset.v, el, ev),
   'set-mode': (el, ev) => setTheme('mode', el.dataset.v, el, ev),
   'set-motion': (el, ev) => setTheme('motion', el.dataset.v, el, ev),
   'set-font': (el, ev) => setTheme('font', el.dataset.v, el, ev),

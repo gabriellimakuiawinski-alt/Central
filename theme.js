@@ -11,12 +11,13 @@
   const FONTS = [['editorial', 'Editorial', 'Fraunces + Instrument Sans'], ['grotesca', 'Grotesca', 'Bricolage Grotesque'], ['tecnica', 'Técnica', 'IBM Plex Sans + Mono']];
   const MODES = [['auto', 'Automático'], ['escuro', 'Escuro'], ['claro', 'Claro']];
   const MOTIONS = [['full', 'Ligadas'], ['calm', 'Paradas']];
-  const DEF = { style: 'mistico', mode: 'escuro', motion: 'full', font: 'editorial' };
+  const ACCENTS = [['roxo', 'Roxo'], ['verde', 'Verde'], ['vermelho', 'Vermelho'], ['azul', 'Azul']];
+  const DEF = { style: 'mistico', mode: 'escuro', motion: 'full', font: 'editorial', accent: 'roxo' };
   const root = document.documentElement;
   const mq = matchMedia('(prefers-color-scheme: light)');
   const read = (k) => { try { return localStorage.getItem('central.' + k) || DEF[k]; } catch { return DEF[k]; } };
   const write = (k, v) => { try { localStorage.setItem('central.' + k, v); } catch { /* modo privado: vale só nesta sessão */ } };
-  const valid = { style: STYLES.map((s) => s[0]), mode: MODES.map((s) => s[0]), motion: MOTIONS.map((s) => s[0]), font: FONTS.map((s) => s[0]) };
+  const valid = { style: STYLES.map((s) => s[0]), mode: MODES.map((s) => s[0]), motion: MOTIONS.map((s) => s[0]), font: FONTS.map((s) => s[0]), accent: ACCENTS.map((s) => s[0]) };
   const mem = {};
 
   function get() {
@@ -31,6 +32,7 @@
     root.dataset.mode = t.resolved;
     root.dataset.motion = t.motion;
     root.dataset.font = t.font;
+    root.dataset.accent = t.accent;
     root.style.colorScheme = t.resolved;
     requestAnimationFrame(() => {
       const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
@@ -66,5 +68,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBackdrop); else buildBackdrop();
 
-  window.CentralTheme = { STYLES, FONTS, MODES, MOTIONS, get, set, apply };
+  window.CentralTheme = { STYLES, FONTS, MODES, MOTIONS, ACCENTS, get, set, apply };
 })();

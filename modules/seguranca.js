@@ -23,7 +23,7 @@ export const mod = {
       <div class="item"><div><div class="t">Este aparelho</div><div class="small muted">${e(deviceName())}</div></div></div>
       <div class="item"><div><div class="t">Sair de todos os aparelhos</div><div class="muted small">Derruba as sessões abertas em qualquer lugar, inclusive esta. Use se perdeu o celular.</div></div><button class="btn sm danger" data-action="sg-global">Sair de todos</button></div>
       <div class="item"><div><div class="t">Exportar tudo</div><div class="muted small">Arquivo com os dados de todos os módulos (as senhas do cofre continuam criptografadas).</div></div><button class="btn sm" data-action="export">Exportar</button></div>
-      <div class="item"><div><div class="t">Mais opções</div><div class="muted small">Biometria, trocar senha, backup no Google Drive e restaurar.</div></div><a class="btn sm" href="#/config">Ajustes</a></div>
+      <div class="item"><div><div class="t">Mais opções</div><div class="muted small">Biometria, trocar senha, backup no Google Drive e restaurar.</div></div><a class="btn sm" href="#/config">Ajustes do Dashboard</a></div>
     </div>
     <div class="section"><h2>Últimos logins</h2></div>
     <div class="stack">${M.logins.map((l) => `<div class="card item"><div><div class="t">${e(l.device || 'aparelho')}</div><div class="small muted">${C.fmtTs(l.created_at)}</div></div></div>`).join('') || empty('Nenhum login registrado ainda. Os próximos aparecem aqui.')}</div>`;
