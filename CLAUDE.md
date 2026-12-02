@@ -31,8 +31,10 @@ App pessoal (PWA) do Gabriel, tudo-em-um: o trabalho com sites (clientes, projet
 - Etapas do projeto: demo, demo_mostrada, pagamento_inicial, producao, confirmacao, pagamento_final, publicacao (as duas últimas podem trocar de ordem). Cada projeto tem preço próprio.
 - Sem mensalidade/recorrência por enquanto. Despesas existem para calcular lucro.
 
+- **PIN do Dashboard (02/12/2026, pedido do usuário):** o Dashboard abre com um PIN de 8 números no lugar da senha da conta (a senha e a chave de recuperação continuam valendo em "Esqueci o PIN"). Criado na 1ª abertura do Dashboard (`vLocked` mostra o formulário `pin-setup`, que pede uma única vez biometria, senha ou chave de recuperação para abrir a DK). A DK é cifrada com HKDF(parte do servidor + PBKDF2(PIN, 300k)) e guardada em `vault_keys.wrapped_key_pin`/`pin_salt`, então vale em todos os aparelhos. A parte do servidor e o hash bcrypt do PIN ficam em `vault_pin` (RLS sem política, ninguém lê pelo navegador) e só saem por `central_pin_unlock(p_pin)`, que conta os erros: 5 bloqueiam por 5 min (dobra a cada erro), 10 apagam o PIN. `central_pin_set(p_pin)` cria/troca e devolve a parte nova. Migração `20261202_dashboard_pin.sql` (aplicada). Trocar: Dashboard > Configurar > Segurança > PIN do Dashboard. `freshAuth()` também pede o PIN. PINs fracos (iguais ou em sequência) são recusados.
+
 ## Tabelas (schema public)
-vault_keys, clients, projects, project_services, payments, expenses, project_links, activity_log, app_settings, time_entries, reminders, site_checks (+ tabelas `lf_*`). Migrações já aplicadas: schema inicial, links/config/2FA obrigatório, cadastro único, lead finder, `central_fase2` (18/11/2026, arquivo em `supabase/migrations/20261118_central_fase2.sql`).
+vault_keys (+ `vault_pin`), clients, projects, project_services, payments, expenses, project_links, activity_log, app_settings, time_entries, reminders, site_checks (+ tabelas `lf_*`). Migrações já aplicadas: schema inicial, links/config/2FA obrigatório, cadastro único, lead finder, `central_fase2` (18/11/2026, arquivo em `supabase/migrations/20261118_central_fase2.sql`).
 
 ## Regras ao mexer no código
 - Todo texto vindo do usuário vai para o HTML via `esc()`. Nunca usar scripts ou handlers inline (a CSP bloqueia).
@@ -49,7 +51,7 @@ vault_keys, clients, projects, project_services, payments, expenses, project_lin
 - Supabase advisor: só resta "Leaked Password Protection" desligado (precisa de plano Pro; ignorar no plano gratuito).
 
 ## Fase 2 (18/11/2026)
-- **Pix**: `extras.js` gera o BR Code (CRC16 conferido com o exemplo do Banco Central) e o QR em SVG. Usa `pix_key`, `business_name` e `pix_city` de app_settings. Botão "Pix" em cada pagamento pendente e "Pix de R$ X" no resumo do projeto; a mensagem "Cobrar pagamento" leva o copia e cola.
+- **Pix**: `extras.js` gera o BR Code (CRC16 conferido com o exemplo do Banco Central) e o QR em SVG. Usa `pix_key`, `business_name` e `pix_city` de app_settings. Botão "Pix" em cada pagamento pendente e "Pix de R$ X" no resumo do projeto; a mensagem "Cobrar pagamento" leva o copia e cola. **Valor editável (02/12/2026):** a janela do Pix (`showPix`) tem campo de valor e "Referente a", atalhos (pagamento escolhido, outros pendentes, saldo, metade, total) e refaz QR, copia e cola e WhatsApp a cada digitação (`updatePix`). Botões "Pix com outro valor" (resumo) e "Gerar Pix" (aba Pagamentos) abrem sem valor. O txid do pagamento só vai junto quando o valor é o do próprio pagamento; sem valor, o cliente digita no banco.
 - **Lead vira cliente**: botão "Virou cliente" na ficha do lead (`convertLead` no app.js, passado ao leads.js pelo `LF.init`). Cria cliente + projeto com `lead_id`, marca o lead como venda concluída e registra no histórico.
 - **Mensalidades**: projeto tem `monthly_fee`, `monthly_day`, `monthly_start`, `monthly_end`. `ensureMonthly()` (no loadAll) cria um pagamento `kind='mensalidade'` com `ref_month` por mês até o atual (índice único project_id+kind+ref_month). Mensalidade NÃO entra no saldo do projeto (`paidOf`), mas entra no faturamento.
 - **Meta do mês** (`app_settings.monthly_goal`) e mensalidades ativas: cartão no Painel.

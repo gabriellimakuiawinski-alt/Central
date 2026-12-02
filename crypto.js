@@ -106,6 +106,34 @@ export async function rewrapPassword(dk, newPassword) {
   };
 }
 
+// ---- PIN do Dashboard (8 dígitos) ----
+// A chave que cifra a DK mistura PBKDF2(PIN) com uma parte aleatória que só o servidor entrega
+// quando o PIN confere (central_pin_unlock conta as tentativas). Sem essa parte, o PIN não pode
+// ser testado à força a partir do que fica no navegador ou no backup.
+const PIN_ITER = 300000;
+async function pinKek(pin, saltB64, shareB64) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: unb64(saltB64), iterations: PIN_ITER, hash: 'SHA-256' }, base, 256));
+  const hk = await crypto.subtle.importKey('raw', concat(unb64(shareB64), bits), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('central-pin-wrap') },
+    hk,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+export async function wrapWithPin(dk, pin, shareB64) {
+  const salt = b64(rand(16));
+  return { pin_salt: salt, wrapped_key_pin: await wrap(await pinKek(pin, salt, shareB64), dk) };
+}
+export async function openWithPin(row, pin, shareB64) {
+  return unwrap(await pinKek(pin, row.pin_salt, shareB64), row.wrapped_key_pin);
+}
+export const pinFormatOk = (p) => /^\d{8}$/.test(String(p || ''));
+// PINs fáceis demais: todos iguais ou em sequência (12345678, 87654321…)
+export const pinWeak = (p) => /^(\d)\1{7}$/.test(p) || '01234567890'.includes(p) || '09876543210'.includes(p);
+
 // ---- Segredos de cada serviço (AES-GCM, amarrado ao id do registro) ----
 const itemKey = (dk) => crypto.subtle.importKey('raw', dk, 'AES-GCM', false, ['encrypt', 'decrypt']);
 export async function encryptSecret(dk, id, obj) {

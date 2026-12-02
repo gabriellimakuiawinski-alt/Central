@@ -259,7 +259,7 @@ async function unlockBio(silent = false) {
     S.lastAuthAt = Date.now();
     await afterUnlock();
   } catch (e) {
-    if (!silent) toast('Biometria não funcionou. Use a senha.', true);
+    if (!silent) toast(hasPin() ? 'Biometria não funcionou. Use o PIN.' : 'Biometria não funcionou. Use a senha.', true);
   }
 }
 // Depois da senha/biometria: carrega a parte protegida e volta para a tela em que a pessoa estava.
@@ -278,18 +278,93 @@ function dashTabs(a, id) {
 const PROTECTED_ROUTES = new Set(['painel', 'clientes', 'projetos', 'despesas', 'config', 'doc', 'leads']);
 const isProtected = (a, id) => PROTECTED_ROUTES.has(a) || (a === 'm' && MOD.isLocked(id));
 let bioTried = 0;
+// PIN do Dashboard (8 dígitos, 02/12/2026): substitui a senha da conta para abrir o Dashboard.
+// Criado na 1ª vez que o Dashboard é aberto; vale em todos os aparelhos (fica no vault_keys + vault_pin).
+const hasPin = () => !!(S.vaultRow?.wrapped_key_pin && S.vaultRow?.pin_salt);
+const pinInput = (name, label, auto = false) => `<label>${label}<input name="${name}" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required${auto ? ' data-action-input="pin-auto" autofocus' : ''}></label>`;
+function checkNewPin(d) {
+  const pin = String(d.pin || '').trim();
+  if (!V.pinFormatOk(pin)) throw new Error('O PIN precisa ter exatamente 8 números.');
+  if (pin !== String(d.pin2 || '').trim()) throw new Error('Os dois PINs não conferem.');
+  if (V.pinWeak(pin)) throw new Error('PIN fácil demais (números iguais ou em sequência). Escolha outro.');
+  return pin;
+}
+// Grava um PIN novo protegendo a chave do cofre que já está aberta (S.dk).
+async function savePin(pin) {
+  if (!S.dk) throw new Error('Desbloqueie o Dashboard primeiro.');
+  const { data: share, error } = await sb.rpc('central_pin_set', { p_pin: pin });
+  if (error) throw error;
+  const patch = await V.wrapWithPin(S.dk, pin, share);
+  const r = await sb.from('vault_keys').update(patch).eq('user_id', S.user.id).select().single();
+  if (r.error) throw r.error;
+  S.vaultRow = r.data;
+}
+async function clearPinWrap() {
+  const r = await sb.from('vault_keys').update({ pin_salt: null, wrapped_key_pin: null }).eq('user_id', S.user.id).select().single();
+  if (!r.error) S.vaultRow = r.data;
+}
+const hhmm = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+// Confere o PIN no servidor (que conta as tentativas) e devolve a chave do cofre.
+async function openWithPinOrThrow(pin) {
+  if (!V.pinFormatOk(pin)) throw new Error('Digite os 8 números do PIN.');
+  const { data, error } = await sb.rpc('central_pin_unlock', { p_pin: pin });
+  if (error) throw error;
+  if (!data?.ok) {
+    if (data?.erased || data?.missing) {
+      await clearPinWrap(); S.pinForgot = false;
+      throw new Error(data.erased ? 'PIN errado 10 vezes: ele foi apagado. Confirme com a senha, a biometria ou a chave de recuperação e crie um PIN novo.' : 'PIN não encontrado. Crie um PIN novo.');
+    }
+    if (data?.locked_until && new Date(data.locked_until) > new Date()) throw new Error(`PIN errado muitas vezes. Tente de novo às ${hhmm(data.locked_until)}.`);
+    const left = 5 - (data?.failed || 0);
+    throw new Error(`PIN incorreto.${left > 0 ? ` Mais ${left} ${left === 1 ? 'tentativa' : 'tentativas'} antes de bloquear por um tempo.` : ''}`);
+  }
+  try { return await V.openWithPin(S.vaultRow, pin, data.share); }
+  catch { await clearPinWrap(); throw new Error('Este PIN ficou desatualizado. Crie um PIN novo.'); }
+}
+// Senha da conta OU chave de recuperação (para quem não lembra a senha).
+async function openWithSecret(secret) {
+  secret = String(secret || '').trim();
+  if (!secret) throw new Error('Digite a senha da conta ou a chave de recuperação.');
+  try { return await V.openWithPassword(S.vaultRow, secret); } catch { /* tenta como chave de recuperação */ }
+  try { return await V.openWithRecovery(S.vaultRow, secret); } catch { /* nenhuma das duas */ }
+  throw new Error('Senha ou chave de recuperação incorreta.');
+}
 function vLocked(a) {
   const bio = !!V.deviceInfo();
+  const what = { painel: 'o Dashboard', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes do Dashboard', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
+  const icon = '<div class="lock-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>';
+  const back = '<a class="link" href="#/inicio">Voltar ao início</a>';
+  // 1ª vez: criar o PIN (confirmando uma única vez com biometria, senha ou chave de recuperação)
+  if (!hasPin() && !S.pinForgot) {
+    return `<div class="center-in"><form class="card auth stack locked-card" data-form="pin-setup">${icon}
+      <div><h2 style="margin:0">Crie seu PIN</h2><p class="muted" style="margin:4px 0 0">Daqui em diante o Dashboard abre com um PIN de 8 números, no lugar da senha da conta. Ele vale em todos os seus aparelhos.</p></div>
+      ${pinInput('pin', 'PIN (8 números)', true)}
+      ${pinInput('pin2', 'Repita o PIN')}
+      <p class="muted small" style="margin:0">Só desta vez, confirme que é você${bio ? ' com a biometria ou' : ' com'} a senha da conta. Se não lembrar a senha, cole a chave de recuperação do cofre.</p>
+      ${bio ? '<button type="button" class="btn primary block" data-action="pin-setup-bio">Confirmar com biometria e criar PIN</button>' : ''}
+      <label>Senha da conta ou chave de recuperação<input name="secret" type="password" autocomplete="current-password" ${bio ? '' : 'required'}></label>
+      <button class="btn ${bio ? '' : 'primary'} block">Criar PIN e abrir</button>
+      <div class="row between"><span></span>${back}</div>
+    </form></div>`;
+  }
   // no celular com biometria, abre o pedido sozinho (no máximo uma vez a cada 20 s)
   if (bio && Date.now() - bioTried > 20000) { bioTried = Date.now(); setTimeout(() => unlockBio(true), 250); }
-  const what = { painel: 'o Dashboard', clientes: 'os clientes', projetos: 'os projetos de clientes', despesas: 'as despesas', config: 'os ajustes do Dashboard', doc: 'os documentos', leads: 'o Lead Finder' }[a] || 'esta área';
-  return `<div class="center-in"><form class="card auth stack locked-card" data-form="unlock">
-    <div class="lock-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-    <div><h2 style="margin:0">Dashboard protegido</h2><p class="muted" style="margin:4px 0 0">Para ver ${what}, confirme que é você.</p></div>
-    ${bio ? '<button type="button" class="btn primary block" data-action="unlock-bio">Desbloquear com biometria</button>' : ''}
-    <label>${bio ? 'Ou digite a senha' : 'Senha da conta'}<input name="password" type="password" autocomplete="current-password" ${bio ? '' : 'required autofocus'}></label>
-    <button class="btn ${bio ? '' : 'primary'} block">Desbloquear</button>
-    <div class="row between"><button type="button" class="link" data-action="show-recover">Usar chave de recuperação</button><a class="link" href="#/inicio">Voltar ao início</a></div>
+  // Esqueceu o PIN: senha da conta ou chave de recuperação, e depois cria um PIN novo
+  if (S.pinForgot || !hasPin()) {
+    return `<div class="center-in"><form class="card auth stack locked-card" data-form="unlock">${icon}
+      <div><h2 style="margin:0">Esqueci o PIN</h2><p class="muted" style="margin:4px 0 0">Entre com a senha da conta ou a chave de recuperação do cofre. Depois você cria um PIN novo.</p></div>
+      ${bio ? '<button type="button" class="btn primary block" data-action="unlock-bio">Desbloquear com biometria</button>' : ''}
+      <label>Senha da conta ou chave de recuperação<input name="password" type="password" autocomplete="current-password" ${bio ? '' : 'required autofocus'}></label>
+      <button class="btn ${bio ? '' : 'primary'} block">Desbloquear</button>
+      <div class="row between">${hasPin() ? '<button type="button" class="link" data-action="pin-back">Voltar ao PIN</button>' : '<span></span>'}${back}</div>
+    </form></div>`;
+  }
+  return `<div class="center-in"><form class="card auth stack locked-card" data-form="pin-unlock">${icon}
+    <div><h2 style="margin:0">Dashboard protegido</h2><p class="muted" style="margin:4px 0 0">Digite seu PIN para ver ${what}.</p></div>
+    <input name="pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required data-action-input="pin-auto" autofocus aria-label="PIN de 8 números" placeholder="••••••••">
+    <button class="btn primary block">Desbloquear</button>
+    ${bio ? '<button type="button" class="btn block" data-action="unlock-bio">Usar biometria</button>' : ''}
+    <div class="row between"><button type="button" class="link" data-action="pin-forgot">Esqueci o PIN</button>${back}</div>
   </form></div>`;
 }
 // Bloqueia só a parte protegida; os módulos pessoais continuam abertos.
@@ -317,9 +392,14 @@ async function freshAuth() {
   if (V.deviceInfo()) {
     try { await V.confirmBiometric(); S.lastAuthAt = Date.now(); return true; } catch { /* cai para senha */ }
   }
-  const r = await askModal('Confirme sua senha', `<form data-form="ask" class="stack"><label>Senha<input name="pw" type="password" autocomplete="current-password" required></label><button class="btn primary block">Confirmar</button></form>`);
+  if (hasPin()) {
+    const r = await askModal('Confirme seu PIN', `<form data-form="ask" class="stack">${pinInput('pin', 'PIN (8 números)')}<button class="btn primary block">Confirmar</button></form>`);
+    if (!r) return false;
+    try { await openWithPinOrThrow(String(r.pin || '').trim()); S.lastAuthAt = Date.now(); return true; } catch (e) { toast(friendly(e), true); return false; }
+  }
+  const r = await askModal('Confirme sua senha', `<form data-form="ask" class="stack"><label>Senha da conta ou chave de recuperação<input name="pw" type="password" autocomplete="current-password" required></label><button class="btn primary block">Confirmar</button></form>`);
   if (!r) return false;
-  try { await V.openWithPassword(S.vaultRow, r.pw); S.lastAuthAt = Date.now(); return true; } catch { toast('Senha incorreta', true); return false; }
+  try { await openWithSecret(r.pw); S.lastAuthAt = Date.now(); return true; } catch (e) { toast(friendly(e), true); return false; }
 }
 
 /* a barra de baixo compacta ao rolar (nav-min), a barra de progresso e o voltar ao topo ficam no anim.js */
@@ -915,7 +995,7 @@ function vProject(id) {
       ${p.notes ? `<dt>Escopo/notas</dt><dd>${esc(p.notes)}</dd>` : ''}</dl></div>
     <div class="section"><h2>Mensagens e documentos</h2></div>
     <div class="row">${c?.whatsapp ? msgs.map(([n, t]) => `<a class="btn sm" target="_blank" rel="noopener noreferrer" href="${esc(waLink(c.whatsapp, t))}">WhatsApp: ${n}</a>`).join('') : '<span class="muted small">Cadastre o WhatsApp do cliente para ver os atalhos.</span>'}
-    <a class="btn sm" href="#/doc/${id}">Orçamento / contrato (PDF)</a>${nextPay || bal > 0 ? `<button class="btn sm" data-action="pix-project" data-id="${id}">Pix de ${brl(nextPay ? nextPay.amount : bal)}</button>` : ''}</div>
+    <a class="btn sm" href="#/doc/${id}">Orçamento / contrato (PDF)</a>${nextPay || bal > 0 ? `<button class="btn sm" data-action="pix-project" data-id="${id}">Pix de ${brl(nextPay ? nextPay.amount : bal)}</button>` : ''}<button class="btn sm" data-action="pix-free" data-id="${id}">Pix com outro valor</button></div>
     <div class="section"><h2>Zona de perigo</h2></div><button class="btn danger sm" data-action="del-project" data-id="${id}">Excluir projeto</button>`;
   } else if (S.ptab === 'onde') {
     const ss = S.services.filter((s) => s.project_id === id);
@@ -923,7 +1003,7 @@ function vProject(id) {
     <div class="stack" style="margin-top:10px">${ss.map(serviceCard).join('') || '<div class="empty">Cadastre domínio, hospedagem, GitHub, banco, e-mail… com login e senha de cada um.</div>'}</div>`;
   } else if (S.ptab === 'pagamentos') {
     const pays = S.payments.filter((x) => x.project_id === id);
-    body = `<div class="row between"><span class="muted small">Recebido ${brl(paid)} de ${brl(p.price)}</span><button class="btn sm primary" data-action="new-payment" data-project="${id}">+ Pagamento</button></div>
+    body = `<div class="row between"><span class="muted small">Recebido ${brl(paid)} de ${brl(p.price)}</span><div class="row"><button class="btn sm" data-action="pix-free" data-id="${id}">Gerar Pix</button><button class="btn sm primary" data-action="new-payment" data-project="${id}">+ Pagamento</button></div></div>
     <div class="stack" style="margin-top:10px">${pays.map(paymentCard).join('') || '<div class="empty">Nenhum pagamento registrado.</div>'}</div>`;
   } else if (S.ptab === 'entrega') {
     body = `<div class="row between"><span class="muted small">${chk.done} de ${chk.items.length} itens. O modelo da lista fica em Ajustes.</span></div>
@@ -978,17 +1058,68 @@ function pixText(amount, payId) {
   try { return `\n\nPix copia e cola:\n${X.pixPayload({ key: st.pix_key, name: st.business_name, city: st.pix_city, amount, txid: payId ? payId.replace(/-/g, '').slice(0, 25) : '' })}`; }
   catch { return ' Chave Pix: ' + st.pix_key; }
 }
+// Pix com valor editável (02/12/2026): dá para cobrar a entrada, uma parcela ou qualquer valor, não só o total.
+let pixCtx = null;
+const parseBRL = (v) => {
+  let t = String(v || '').replace(/[R$\s]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  const n = Math.round(Number(t) * 100) / 100;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+const brlInput = (n) => (n > 0 ? Number(n).toFixed(2).replace('.', ',') : '');
+function pixBuild(amount, desc) {
+  const st = S.settings, c = pixCtx;
+  const txid = c.payId && Math.abs(amount - c.payAmount) < 0.005 ? c.payId.replace(/-/g, '').slice(0, 25) : '';
+  const payload = X.pixPayload({ key: st.pix_key, name: st.business_name, city: st.pix_city, amount, txid });
+  const pr = projectOf(c.projectId), cl = pr && clientOf(pr.client_id);
+  const ref = String(desc || '').trim() || (pr ? 'site ' + pr.name : '');
+  const msg = `Olá, ${(cl?.name || '').split(' ')[0]}! Segue o Pix${amount > 0 ? ' de ' + brl(amount) : ''}${ref ? ' referente a ' + ref : ''}.\n\nPix copia e cola:\n${payload}`;
+  return { payload, msg, wa: cl?.whatsapp ? waLink(cl.whatsapp, msg) : '' };
+}
+function updatePix() {
+  const m = $('#modal'); if (!pixCtx || !m.querySelector('.pix')) return;
+  const amount = parseBRL(m.querySelector('[name=pix_amount]')?.value);
+  const desc = m.querySelector('[name=pix_desc]')?.value;
+  let r;
+  try { r = pixBuild(amount, desc); } catch (e) { return toast(friendly(e), true); }
+  m.querySelector('.pix .qr').innerHTML = X.qrSVG(r.payload);
+  m.querySelector('[data-pix=val]').textContent = amount > 0 ? brl(amount) : 'Valor livre';
+  m.querySelector('[data-pix=hint]').hidden = amount > 0;
+  m.querySelector('[data-pix=code]').value = r.payload;
+  m.querySelector('[data-pix=copy]').dataset.text = r.payload;
+  const wa = m.querySelector('[data-pix=wa]'); if (wa && r.wa) wa.href = r.wa;
+  m.querySelectorAll('[data-action=pix-set]').forEach((b) => b.classList.toggle('on', Math.abs(Number(b.dataset.v) - amount) < 0.005));
+}
 function showPix(amount, title, projectId, payId) {
   const st = S.settings;
   if (!st?.pix_key) { toast('Cadastre sua chave Pix em Ajustes primeiro.', true); location.hash = '#/config'; return; }
-  const payload = X.pixPayload({ key: st.pix_key, name: st.business_name, city: st.pix_city, amount, txid: payId ? payId.replace(/-/g, '').slice(0, 25) : '' });
-  const pr = projectOf(projectId), c = pr && clientOf(pr.client_id);
-  const msg = `Olá, ${(c?.name || '').split(' ')[0]}! Segue o Pix de ${brl(amount)} referente ao site ${pr?.name || ''}.\n\nPix copia e cola:\n${payload}`;
-  openModal('Cobrar com Pix', `<div class="pix stack"><div class="qr">${X.qrSVG(payload)}</div>
-    <div style="text-align:center"><div class="num" style="font-size:1.7rem">${brl(amount)}</div><div class="muted small">${esc(title)}</div></div>
-    <label>Pix copia e cola<textarea readonly class="mono small" rows="4">${esc(payload)}</textarea></label>
-    <div class="row"><button class="btn primary" data-action="copy" data-text="${esc(payload)}">Copiar código</button>${c?.whatsapp ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(waLink(c.whatsapp, msg))}">Enviar no WhatsApp</a>` : ''}</div>
+  const pr = projectOf(projectId);
+  const pay = payId ? S.payments.find((x) => x.id === payId) : null;
+  pixCtx = { projectId, payId: payId || '', payAmount: pay ? Number(pay.amount) : 0 };
+  // atalhos de valor: o pagamento escolhido, os outros pendentes, o saldo, metade e o total
+  const opts = [];
+  const add = (label, v) => { v = Math.round(Number(v) * 100) / 100; if (v > 0 && !opts.some((o) => Math.abs(o[1] - v) < 0.005)) opts.push([label, v]); };
+  if (pay) add(PAY_KINDS[pay.kind] || 'Pagamento', pay.amount);
+  if (pr) {
+    S.payments.filter((x) => x.project_id === pr.id && !x.paid_at && x.id !== payId).forEach((x) => add(PAY_KINDS[x.kind] || 'Pendente', x.amount));
+    add('Saldo', balanceOf(pr));
+    add('Metade', Number(pr.price) / 2);
+    add('Total', pr.price);
+  }
+  const kindRef = pay ? (PAY_KINDS[pay.kind] || 'pagamento').toLowerCase() : '';
+  const desc = pr ? `${kindRef ? kindRef + ' do ' : ''}site ${pr.name}` : title;
+  let r;
+  try { r = pixBuild(amount, desc); } catch (e) { return toast(friendly(e), true); }
+  openModal('Cobrar com Pix', `<div class="pix stack"><div class="qr">${X.qrSVG(r.payload)}</div>
+    <div style="text-align:center"><div class="num" style="font-size:1.7rem" data-pix="val">${amount > 0 ? brl(amount) : 'Valor livre'}</div><div class="muted small">${esc(title)}</div>
+      <div class="muted small" data-pix="hint" ${amount > 0 ? 'hidden' : ''}>Sem valor: o cliente digita quanto vai pagar no app do banco.</div></div>
+    <div class="two"><label>Valor (R$)<input name="pix_amount" inputmode="decimal" autocomplete="off" placeholder="Ex.: 300,00" value="${esc(brlInput(amount))}" data-action-input="pix-amount"></label>
+      <label>Referente a<input name="pix_desc" maxlength="80" value="${esc(desc)}" data-action-input="pix-amount"></label></div>
+    ${opts.length ? `<div class="row" style="flex-wrap:wrap">${opts.map(([n, v]) => `<button type="button" class="btn sm${Math.abs(v - amount) < 0.005 ? ' on' : ''}" data-action="pix-set" data-v="${v}">${esc(n)} · ${brl(v)}</button>`).join('')}</div>` : ''}
+    <label>Pix copia e cola<textarea readonly class="mono small" rows="4" data-pix="code">${esc(r.payload)}</textarea></label>
+    <div class="row"><button class="btn primary" data-action="copy" data-pix="copy" data-text="${esc(r.payload)}">Copiar código</button>${r.wa ? `<a class="btn" target="_blank" rel="noopener noreferrer" data-pix="wa" href="${esc(r.wa)}">Enviar no WhatsApp</a>` : ''}</div>
     <p class="muted small" style="margin:0">Recebedor: ${esc(st.business_name || '—')} · ${esc(st.pix_city || 'cidade não informada')}. O valor já vai preenchido no app do banco. Confira o nome e a cidade em Ajustes.</p></div>`);
+  const i = $('#modal [name=pix_amount]'); if (i && amount > 0) i.blur();
 }
 function formProject(p = {}, presetClient = '') {
   const cid = p.client_id || presetClient;
@@ -1132,7 +1263,7 @@ function vGeneral() {
   <div class="section"><h2>Notificações</h2></div>
   ${MOD.pushSettingsHTML()}
   <div class="section"><h2>Dashboard</h2></div>
-  <a class="card item" href="#/config"><div><div class="t">Ajustes do Dashboard</div><div class="muted small">Dados de orçamento e Pix, metas, segurança e backup.${S.dk ? '' : ' Pede senha ou biometria.'}</div></div>${chev}</a>
+  <a class="card item" href="#/config"><div><div class="t">Ajustes do Dashboard</div><div class="muted small">Dados de orçamento e Pix, metas, segurança e backup.${S.dk ? '' : ' Pede PIN ou biometria.'}</div></div>${chev}</a>
   <div class="section"><h2>Conta</h2></div>
   <div class="card stack">
     <div class="item"><div><div class="t">${esc(S.user?.email || '')}</div><div class="muted small">Sair apaga a biometria deste aparelho.</div></div><button class="btn sm danger" data-action="logout">Sair</button></div>
@@ -1157,6 +1288,7 @@ function vSettings() {
   <div class="card stack">
     <div class="item"><div><div class="t">Biometria neste aparelho</div><div class="muted small">${bio ? 'Ativa (' + (bio.mode === 'prf' ? 'chave protegida pelo aparelho' : 'atalho de acesso') + '). O login normal continua valendo.' : 'Atalho para abrir o app com digital ou rosto.'}</div></div>
     ${bio ? '<button class="btn sm" data-action="disable-bio">Desativar</button>' : '<button class="btn sm primary" data-action="enable-bio">Ativar</button>'}</div>
+    <div class="item"><div><div class="t">PIN do Dashboard</div><div class="muted small">${hasPin() ? 'Ativo: o Dashboard abre com o PIN de 8 números, em qualquer aparelho. 5 erros bloqueiam por um tempo; 10 apagam o PIN.' : 'Ainda não criado. Com ele, o Dashboard abre sem a senha da conta.'}</div></div><button class="btn sm ${hasPin() ? '' : 'primary'}" data-action="pin-change">${hasPin() ? 'Trocar' : 'Criar'}</button></div>
     <div class="item"><div><div class="t">Trocar senha</div><div class="muted small">Também reprotege o cofre com a nova senha.</div></div><button class="btn sm" data-action="change-pw">Trocar</button></div>
     <div class="item"><div><div class="t">Logins e sair de todos os aparelhos</div><div class="muted small">Últimos acessos e logout global.</div></div><a class="btn sm" href="#/m/seguranca">Abrir</a></div>
     <div class="item"><div><div class="t">Bloquear agora</div><div class="muted small">Tranca Painel, clientes, projetos, Lead Finder, finanças e ajustes. Acontece sozinho após 5 min parado ou 1 min em segundo plano. Os módulos pessoais continuam abertos.</div></div><button class="btn sm" data-action="lock">Bloquear</button></div>
@@ -1259,6 +1391,19 @@ const act = {
   logout,
   lock,
   'unlock-bio': () => unlockBio(false),
+  'pin-forgot': () => { S.pinForgot = true; route(); },
+  'pin-back': () => { S.pinForgot = false; route(); },
+  'pin-setup-bio': (el) => guard(async () => {
+    const pin = checkNewPin(formObj(el.closest('form')));
+    S.dk = await V.unlockBiometric().catch(() => { throw new Error('Biometria não funcionou. Use a senha ou a chave de recuperação.'); });
+    await savePin(pin);
+    S.lastAuthAt = Date.now(); toast('PIN criado');
+    await afterUnlock();
+  }),
+  'pin-change': () => guard(async () => {
+    if (!(await freshAuth())) return;
+    openModal(hasPin() ? 'Trocar PIN' : 'Criar PIN', `<form data-form="pin-new" class="stack"><p class="muted small" style="margin:0">8 números. Vale em todos os seus aparelhos.</p>${pinInput('pin', 'Novo PIN', true)}${pinInput('pin2', 'Repita o PIN')}<button class="btn primary">Salvar PIN</button></form>`);
+  }),
   period: (el) => { S.period = el.dataset.p; route(); },
   ptab: (el) => { S.ptab = el.dataset.tab; route(); },
   ctab: (el) => { S.ctab = el.dataset.tab; route(); },
@@ -1351,6 +1496,11 @@ const act = {
     const p = projectOf(el.dataset.id); if (!p) return;
     const nx = S.payments.filter((x) => x.project_id === p.id && !x.paid_at).sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')))[0];
     showPix(nx ? Number(nx.amount) : balanceOf(p), nx ? `${PAY_KINDS[nx.kind]} — ${p.name}` : `Saldo — ${p.name}`, p.id, nx?.id);
+  },
+  'pix-set': (el) => { const i = $('#modal [name=pix_amount]'); if (i) { i.value = brlInput(Number(el.dataset.v)); updatePix(); } },
+  'pix-free': (el) => {
+    const p = projectOf(el.dataset.id); if (!p) return;
+    showPix(0, `Pix — ${p.name}`, p.id, '');
   },
   'site-check': (el) => guard(async () => { el.disabled = true; el.textContent = 'verificando…'; const r = await checkSites([el.dataset.id]); toast(r[0]?.ok ? 'Site no ar' : r[0] ? 'Site com problema: ' + (r[0].error || '') : 'Nada para verificar', !r[0]?.ok); }),
   'new-reminder': (el) => openModal('Novo lembrete', formReminder({}, { client_id: el.dataset.client, project_id: el.dataset.project, company_id: el.dataset.company })),
@@ -1466,7 +1616,14 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('input', (e) => {
   const el = e.target.closest?.('[data-action-input]');
-  if (el) MOD.onInput(el);
+  if (!el) return;
+  if (el.dataset.actionInput === 'pin-auto') {
+    el.value = el.value.replace(/\D/g, '').slice(0, 8);
+    if (el.value.length === 8 && el.form?.dataset.form === 'pin-unlock') el.form.requestSubmit();
+    return;
+  }
+  if (el.dataset.actionInput === 'pix-amount') return updatePix(el);
+  MOD.onInput(el);
 });
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(null); });
 
@@ -1520,9 +1677,37 @@ const forms = {
   },
   unlock: async (f, d) => {
     if (!d.password) return toast('Digite a senha ou use a biometria.', true);
-    try { S.dk = await V.openWithPassword(S.vaultRow, d.password); } catch { throw new Error('Senha incorreta.'); }
+    S.dk = await openWithSecret(d.password);
     S.lastAuthAt = Date.now();
+    const forgot = S.pinForgot || !hasPin();
+    S.pinForgot = false;
     await afterUnlock();
+    // entrou sem PIN (esqueceu ou foi apagado): já oferece criar um novo
+    if (forgot && S.booted) openModal('Criar PIN novo', `<form data-form="pin-new" class="stack"><p class="muted small" style="margin:0">Escolha um PIN de 8 números para abrir o Dashboard daqui em diante.</p>${pinInput('pin', 'Novo PIN', true)}${pinInput('pin2', 'Repita o PIN')}<button class="btn primary">Salvar PIN</button></form>`);
+  },
+  'pin-unlock': async (f, d) => {
+    if (f.dataset.busy) return;
+    f.dataset.busy = '1';
+    try {
+      S.dk = await openWithPinOrThrow(String(d.pin || '').trim());
+      S.lastAuthAt = Date.now();
+      await afterUnlock();
+    } catch (e) {
+      const i = f.querySelector('[name=pin]'); if (i) { i.value = ''; i.focus(); }
+      throw e;
+    } finally { delete f.dataset.busy; }
+  },
+  'pin-setup': async (f, d) => {
+    const pin = checkNewPin(d);
+    S.dk = await openWithSecret(d.secret);
+    await savePin(pin);
+    S.lastAuthAt = Date.now(); toast('PIN criado');
+    await afterUnlock();
+  },
+  'pin-new': async (f, d) => {
+    const pin = checkNewPin(d);
+    await savePin(pin);
+    closeModal(); toast('PIN salvo'); route();
   },
   ask: (f, d) => closeModal(d),
   reminder: async (f, d) => {

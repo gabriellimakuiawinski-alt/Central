@@ -16,7 +16,7 @@ Status em **02/12/2026**: todas as 10 fases do plano estão no ar. O que falta d
 ### Acesso
 - Login com e-mail, senha e 2FA **uma vez por aparelho**. Depois disso, a Central abre direto.
 - **Abre sem senha:** Início e os módulos pessoais.
-- **Pede senha ou biometria:** o **Dashboard**, com tudo de sites e dinheiro.
+- **Pede PIN (8 números) ou biometria:** o **Dashboard**, com tudo de sites e dinheiro. O PIN é criado na 1ª vez que o Dashboard é aberto e vale em todos os aparelhos.
 - O Dashboard tranca sozinho depois de 5 minutos parado ou 1 minuto com o app em segundo plano. Os módulos pessoais continuam abertos.
 - Banco com regras de acesso por linha (RLS) e 2FA obrigatório em todas as tabelas. As senhas de acesso dos projetos ficam num cofre criptografado no aparelho.
 
@@ -48,7 +48,7 @@ Lista com o dia de hoje:
 | Assistente | IA que responde com base nos seus dados |
 | Alarme | Cria alarmes no relógio do Android (só pelo app Android) |
 
-### Dashboard (com senha)
+### Dashboard (com PIN)
 Visão geral, Clientes, Projetos, Lead Finder, Despesas, Finanças pessoais, Segurança e Configurar (ajustes do Dashboard: orçamento, Pix, backup e segurança). Os ajustes gerais (aparência, tela inicial, notificações e conta) ficam em `#/ajustes`, sem senha.
 - **Projetos de clientes:** etapas, pagamentos, Pix com QR, mensalidades, meta do mês, checklist de entrega, horas, monitor de sites e backup no Google Drive.
 - **Lead Finder:** prospecção pelo OpenStreetMap, análise de sites, Lead Score e CRM.
@@ -84,6 +84,7 @@ Minimalista, no estilo dos apps nativos da Apple:
 | 18/11/2026 | Fase 2: Pix, mensalidades, meta, checklist, horas, lembretes, monitor de sites, backup no Drive |
 | 02/12/2026 | App pessoal: 13 módulos novos, notificações push, resumo da manhã, assistente de IA, apps Windows e Android, 3 Edge Functions novas e banco ampliado |
 | 02/12/2026 | Acesso em dois níveis (só o Dashboard pede senha), Início novo, barra com Dashboard, visual minimalista |
+| 02/12/2026 | Dashboard abre com PIN de 8 números (no lugar da senha); Pix com valor editável (entrada, parcela, qualquer valor) |
 
 ---
 
@@ -99,6 +100,7 @@ Minimalista, no estilo dos apps nativos da Apple:
 - [ ] **Primeiros passos:** escolher a cidade em Tempo, abrir a Biblioteca em Treino (ou importar o CSV do Hevy), adicionar fontes em Notícias e cadastrar as matérias em Escola.
 
 ### Testar com o login real
+- [ ] **PIN do Dashboard:** criar o PIN na 1ª abertura (confirmando uma vez com biometria, senha ou chave de recuperação) e abrir em outro aparelho. Testado só com banco falso; as funções `central_pin_set`/`central_pin_unlock` já estão no Supabase.
 - [ ] Tudo o que foi feito em 02/12 só foi testado com um banco falso no navegador (telas, fluxos, tema claro e escuro, celular e computador).
 - [ ] Notificação push chegando no celular, resumo da manhã e aviso de site fora do ar.
 - [ ] Notícias (Edge Function `news-feed`) e assistente com dados reais.

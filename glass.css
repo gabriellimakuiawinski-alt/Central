@@ -316,3 +316,8 @@ html[data-style][data-mode="light"][data-accent="azul"]{--accent:#3563A3;--link:
 .hm-sw:checked::after{transform:translateX(20px)}
 .hm-sw:disabled{opacity:.35;cursor:default}
 .hm-sw:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+
+/* PIN do Dashboard (8 números) e atalhos de valor do Pix — 02/12/2026 */
+.pin-input{ text-align:center; font-size:1.6rem; letter-spacing:.5em; padding-left:.5em; font-variant-numeric:tabular-nums; }
+.pin-input::placeholder{ letter-spacing:.35em; opacity:.45; }
+.pix .btn.on{ background:var(--accent); color:#fff; border-color:transparent; }
