@@ -87,14 +87,13 @@ export function view(id, sub) {
   return m.view(sub);
 }
 function hub() {
-  const tile = (t) => `<a class="card mod-tile" href="${t.href}"><span class="ki">${SVG(t.icon)}</span><div><div class="t">${e(t.name)}</div><div class="small muted">${e(t.desc)}</div></div>${t.lock ? '<span class="badge" title="Pede senha ou biometria">protegido</span>' : t.bad ? '<span class="badge bad">configurar</span>' : ''}</a>`;
   const lockedNow = !C.unlocked();
-  const all = [...MODULES.filter((m) => !m.locked).map((m) => ({ group: m.group, name: m.name, desc: m.desc, href: '#/m/' + m.id, icon: m.icon, bad: failed.has(m.id), lock: m.locked && lockedNow })), ...CORE.map((t) => ({ ...t, lock: t.lock && lockedNow }))];
-  return `<div class="page-h"><h1>Módulos</h1></div>
-    <form class="search-bar" data-form="g-search" role="search"><input type="search" name="q" placeholder="Buscar em notas, tarefas, projetos, clientes, leads…" value="${e(S.q)}" aria-label="Busca global"><button class="btn primary">Buscar</button></form>
-    ${GROUPS.map((g) => `<div class="section"><h2>${g}</h2></div><div class="mod-grid">${all.filter((t) => t.group === g).map(tile).join('')}</div>`).join('')}`;
+  const all = [...MODULES.filter((m) => !m.locked).map((m) => ({ group: m.group, name: m.name, desc: m.desc, href: '#/m/' + m.id, icon: m.icon, bad: failed.has(m.id) })), ...CORE.map((t) => ({ ...t, lock: t.lock && lockedNow }))];
+  const r = (t) => `<a class="g-row" href="${t.href}"><span class="g-ic">${SVG(t.icon)}</span><span class="g-main"><span class="g-t">${e(t.name)}</span><span class="g-s">${e(t.desc)}</span></span>${t.lock ? '<span class="g-lock">com senha</span>' : t.bad ? '<span class="badge bad">configurar</span>' : ''}<svg class="g-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg></a>`;
+  return `<div class="hub"><div class="page-h"><h1>Módulos</h1></div>
+    <form class="hub-search" data-form="g-search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" name="q" placeholder="Buscar" value="${e(S.q)}" aria-label="Busca global"></form>
+    ${GROUPS.map((g) => { const list = all.filter((t) => t.group === g); return list.length ? `<div class="grp-h"><h2>${g}</h2></div><div class="group">${list.map(r).join('')}</div>` : ''; }).join('')}</div>`;
 }
-
 /* ---------- busca global ---------- */
 const S = { q: '' };
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -187,8 +186,10 @@ function untilText(n) {
   if (n.timed && days === 0) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `em ${m} min` : `em ${Math.round(m / 60)} h`; }
   return days === 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`;
 }
-function widget(cls, href, icon, title, value, caption) {
-  return `<a class="w-card ${cls}" href="${href}"><span class="w-ic">${SVG(icon)}</span><span class="w-t">${e(title)}</span><span class="w-v">${value}</span><span class="w-c">${e(caption)}</span></a>`;
+const CHEV = '<svg class="g-chev" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5"/></svg>';
+// linha de lista agrupada (estilo Ajustes do iPhone)
+function row(href, icon, title, sub = '', detail = '', cls = '') {
+  return `<a class="g-row ${cls}" href="${href}"><span class="g-ic">${SVG(icon)}</span><span class="g-main"><span class="g-t">${e(title)}</span>${sub ? `<span class="g-s">${e(sub)}</span>` : ''}</span>${detail ? `<span class="g-d ${/^[\d:°]/.test(detail) ? 'big' : ''}">${e(detail)}</span>` : ''}${CHEV}</a>`;
 }
 export function home() {
   const st = C.settings() || {};
@@ -198,59 +199,44 @@ export function home() {
   const light = window.CentralTheme?.get().resolved === 'light';
   const pendingToday = (C.reminders() || []).filter((r) => !r.done_at && r.due_on <= today()).length;
   const ok = (id) => !failed.has(id);
-  // widgets
-  const wx = ok('tempo') ? tempo.weatherNow() : null;
-  const wxCard = !wx ? '' : wx.needCity ? widget('w-wx', '#/m/tempo', tempo.mod.icon, 'Tempo', 'Escolher cidade', 'para ver a previsão')
-    : wx.temp == null ? widget('w-wx', '#/m/tempo', tempo.mod.icon, wx.city || 'Tempo', wx.loading ? '…' : '—', wx.loading ? 'carregando' : 'previsão indisponível')
-    : widget('w-wx', '#/m/tempo', wx.icon, wx.city || 'Tempo', `<span class="num">${wx.temp}°</span>`, `${wx.text} · ${wx.min}° a ${wx.max}° · chuva ${wx.rain}%`);
-  const tr = ok('treino') ? treino.todayInfo() : null;
-  const trCard = !tr ? '' : widget('w-tr', '#/m/treino', treino.mod.icon, 'Treino', tr.names.length ? e(tr.names.join(' + ')) : 'Descanso',
-    tr.names.length ? (tr.doneExercises ? `${tr.doneExercises} de ${tr.exercises} exercícios feitos` : `${tr.exercises} exercícios hoje`) : 'nenhum treino marcado hoje');
-  // próximo compromisso
+  const date = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const rows = [];
+  // Próximo compromisso
   const n = nextUp();
-  const dateBig = n ? n.at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) : new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-  const ring = `<svg class="ring" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="74" class="r1"/><circle cx="80" cy="80" r="62" class="r2"/><circle cx="80" cy="80" r="50" class="r3"/></svg>`;
-  const hero = `<section class="hero-card">
-    <div class="hero-txt"><span class="hero-k">${n ? `Próximo · ${e(n.kind)}` : 'Agenda livre'}</span>
-      <span class="hero-d">${e(dateBig.charAt(0).toUpperCase() + dateBig.slice(1))}</span>
-      <span class="hero-t">${n ? e(n.title) : 'Nenhum compromisso, prazo ou lembrete pela frente.'}</span>
-      <a class="hero-b" href="${n ? n.href : '#/lembretes'}">${n ? 'Ver detalhes' : 'Criar lembrete'}</a></div>
-    <div class="hero-ring">${ring}<div class="hero-dot"><b class="num">${n ? (n.timed ? hhmm(n.at) : n.kind === 'Lembrete' ? 'Dia' : 'Prazo') : '—'}</b><small>${n ? untilText(n) : 'tudo em dia'}</small></div></div>
-  </section>`;
-  // atalhos rápidos
-  const f = foco.running(), fm = foco.todayMinutes(), hb = habitos.todayInfo();
-  const esc2 = (M.schoolTasks || []).filter((t) => t.status !== 'entregue' && t.due_on && t.due_on <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)).length;
-  const tiles = [
-    ['foco', 'Foco', f ? (f.mode === 'pausa' ? 'em pausa' : 'focando agora') : fm ? `${fm} min hoje` : 'começar', 4],
-    ['habitos', 'Hábitos', hb.total ? `${hb.done}/${hb.total} hoje` : 'criar hábitos', 1],
-    ['escola', 'Escola', esc2 ? `${esc2} na semana` : 'nada pendente', 2],
-    ['agenda', 'Agenda', gcalCached() ? `${eventsOn(today()).length} hoje` : 'conectar', 3],
-    ['notas', 'Notas', (M.notes || []).length === 1 ? '1 nota' : `${(M.notes || []).length} notas`, 6],
-    ['noticias', 'Notícias', 'manchetes de hoje', 5],
-  ].filter(([id]) => ok(id));
-  const tileHTML = tiles.map(([id, name, sub, c]) => `<a class="q-tile" href="#/m/${id}" style="--tc:var(--c${c})"><span class="q-blob"></span><span class="q-ic">${SVG(byId[id].icon)}</span><span class="q-n">${name}</span><span class="q-s">${e(sub)}</span></a>`).join('');
-  const rem = (C.reminders() || []).filter((r) => !r.done_at && r.due_on <= new Date(Date.now() + 864e5).toISOString().slice(0, 10)).sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(0, 4);
-  const extra = ['noticias', 'atalhos'].map((id) => (ok(id) && byId[id]?.dash ? safe(() => byId[id].dash()) : '')).filter(Boolean).join('');
+  if (n) rows.push(row(n.href, ICONS.bell, n.title, `${n.kind} · ${n.at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`, n.timed ? hhmm(n.at) : untilText(n)));
+  if (ok('tempo')) {
+    const wx = tempo.weatherNow();
+    if (wx.needCity) rows.push(row('#/m/tempo', tempo.mod.icon, 'Tempo', 'Escolha sua cidade'));
+    else if (wx.temp != null) rows.push(row('#/m/tempo', wx.icon, wx.city || 'Tempo', `${wx.text} · ${wx.min}° a ${wx.max}° · chuva ${wx.rain}%`, `${wx.temp}°`));
+    else rows.push(row('#/m/tempo', tempo.mod.icon, wx.city || 'Tempo', wx.loading ? 'Carregando…' : 'Previsão indisponível'));
+  }
+  if (ok('treino')) {
+    const tr = treino.todayInfo();
+    rows.push(row('#/m/treino', treino.mod.icon, tr.names.length ? tr.names.join(' + ') : 'Descanso', tr.names.length ? 'Treino de hoje' : 'Nenhum treino marcado hoje', tr.names.length ? (tr.doneExercises ? `${tr.doneExercises}/${tr.exercises}` : `${tr.exercises} exerc.`) : ''));
+  }
+  if (ok('escola')) {
+    const t = (M.schoolTasks || []).filter((x) => x.status !== 'entregue' && x.due_on).sort((a, b) => a.due_on.localeCompare(b.due_on))[0];
+    if (t) { const d = Math.round((new Date(t.due_on + 'T12:00') - new Date(today() + 'T12:00')) / 864e5); rows.push(row('#/m/escola', byId.escola.icon, t.title, 'Escola', d < 0 ? 'atrasado' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `${d} dias`, d < 0 ? 'g-late' : '')); }
+  }
+  if (ok('habitos')) { const hb = habitos.todayInfo(); if (hb.total) rows.push(row('#/m/habitos', byId.habitos.icon, 'Hábitos', `Nível ${hb.level}`, `${hb.done} de ${hb.total}`)); }
+  if (ok('foco')) { const f = foco.running(), fm = foco.todayMinutes(); rows.push(row('#/m/foco', foco.mod.icon, 'Foco', f ? (f.mode === 'pausa' ? 'Em pausa' : 'Focando agora') : 'Tempo focado hoje', `${fm} min`)); }
+  const rem = (C.reminders() || []).filter((r) => !r.done_at && r.due_on <= new Date(Date.now() + 864e5).toISOString().slice(0, 10)).sort((a, b) => a.due_on.localeCompare(b.due_on)).slice(0, 5);
+  const quick = [['notas', 'Notas'], ['agenda', 'Agenda'], ['noticias', 'Notícias'], ['atalhos', 'Atalhos']].filter(([id]) => ok(id));
   return `<div class="home">
-    <header class="home-top">
-      <a class="avatar" href="#/m/habitos" aria-label="Seu nível nos hábitos"><span>${e(nm.charAt(0).toUpperCase())}</span>${hb.total ? `<i class="lv-badge">${hb.level}</i>` : ''}</a>
-      <div class="hello"><span>${greet}, ${e(nm)}</span><em>Bem-vindo à Central</em></div>
-      <button class="glass-btn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}">${SVG(light ? ICONS.moon : ICONS.sun)}</button>
-      <a class="glass-btn" href="#/lembretes" aria-label="Lembretes${pendingToday ? `, ${pendingToday} para hoje` : ''}">${SVG(ICONS.bell)}${pendingToday ? `<i class="dot-badge">${pendingToday}</i>` : ''}</a>
+    <header class="h-top">
+      <div><div class="eyebrow">${e(date)}</div><h1>${greet}, ${e(nm)}</h1></div>
+      <div class="row">
+        <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}">${SVG(light ? ICONS.moon : ICONS.sun)}</button>
+        <a class="iconbtn" href="#/lembretes" aria-label="Lembretes">${SVG(ICONS.bell)}${pendingToday ? `<i class="ib-count">${pendingToday}</i>` : ''}</a>
+      </div>
     </header>
-    <form class="home-search" data-form="g-search" role="search">
-      <label class="pill-input">${SVG(ICONS.search)}<input type="search" name="q" placeholder="Buscar notas, tarefas, projetos…" aria-label="Busca global"></label>
-      <a class="glass-btn" href="#/m" aria-label="Todos os módulos">${SVG(ICONS.grid)}</a>
-    </form>
-    ${ok('assistente') ? `<button class="ai-cta" data-action="ai-open" aria-label="Perguntar à IA">
-      <span class="ai-ic">${SVG(ICONS.spark)}</span>
-      <span class="ai-txt"><b>Perguntar à IA</b><small>Seu dia, treino, escola, lembretes…</small></span>
-      <span class="ai-go">${SVG(ICONS.arrow)}</span></button>` : ''}
-    <div class="w-row">${wxCard}${trCard}</div>
-    ${hero}
-    <div class="q-grid">${tileHTML}</div>
-    <div class="section"><h2>Hoje e amanhã</h2><a class="small" href="#/lembretes">lembretes</a></div>
-    <div class="stack">${rem.map((r) => `<a class="card item rem-mini" href="#/lembretes"><div><div class="t">${e(r.title)}</div><div class="small muted">${r.due_on < today() ? 'atrasado · ' : ''}${C.fmtDate(r.due_on)}${r.remind_at ? ' · ' + hhmm(new Date(r.remind_at)) : ''}</div></div></a>`).join('') || '<div class="empty">Nada para hoje nem amanhã.</div>'}</div>
-    ${extra ? `<div class="today-extra" style="margin-top:14px">${extra}</div>` : ''}
+    ${ok('assistente') ? `<button class="ai-main" data-action="ai-open">${SVG(ICONS.spark)}Perguntar à IA</button>` : ''}
+    <form class="h-search" data-form="g-search" role="search">${SVG(ICONS.search)}<input type="search" name="q" placeholder="Buscar" aria-label="Buscar em notas, tarefas, projetos e lembretes"></form>
+    <div class="grp-h"><h2>Hoje</h2></div>
+    <div class="group">${rows.join('')}</div>
+    <div class="grp-h"><h2>Lembretes</h2><a href="#/lembretes">Ver todos</a></div>
+    <div class="group">${rem.map((r) => row('#/lembretes', ICONS.bell, r.title, r.due_on < today() ? 'Atrasado' : r.due_on === today() ? 'Hoje' : 'Amanhã', r.remind_at ? hhmm(new Date(r.remind_at)) : '', r.due_on < today() ? 'g-late' : '')).join('') || '<div class="g-empty">Nada para hoje nem amanhã.</div>'}</div>
+    <div class="grp-h"><h2>Acesso rápido</h2><a href="#/m">Módulos</a></div>
+    <div class="group">${quick.map(([id, name]) => row('#/m/' + id, byId[id].icon, name)).join('')}</div>
   </div>`;
 }

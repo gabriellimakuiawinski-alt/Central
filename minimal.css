@@ -1,0 +1,207 @@
+/* =========================================================================
+   Central — visual minimalista (02/12/2026)
+   Carregado DEPOIS do styles.css e sobrescreve o visual antigo (vidro, manchas
+   de cor, brilhos e gradientes). Inspirado nos apps nativos da Apple:
+   fundo liso, superfícies sólidas, listas agrupadas com linhas finas,
+   fonte do sistema e uma única cor de destaque (a da paleta escolhida).
+   ========================================================================= */
+
+/* ---------- tokens ---------- */
+html, html[data-font]{
+  --f-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue","Instrument Sans",Arial,sans-serif;
+  --f-head:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue","Instrument Sans",Arial,sans-serif;
+  --f-num:var(--f-body);--head-w:700;--head-ls:-.022em;
+  --r:12px;--nav-h:58px;--glass:none;
+}
+html[data-style][data-mode="dark"]{
+  --bg:#000;--surface:#1c1c1e;--surface2:#2c2c2e;--fill:rgba(118,118,128,.24);--sep:rgba(84,84,88,.55);
+  --text:#fff;--strong:#fff;--muted:#8e8e93;--track:rgba(118,118,128,.28);--hair:rgba(84,84,88,.4);
+}
+html[data-style][data-mode="light"]{
+  --bg:#f2f2f7;--surface:#fff;--surface2:#e9e9ee;--fill:rgba(118,118,128,.12);--sep:rgba(60,60,67,.16);
+  --text:#000;--strong:#000;--muted:#6c6c70;--track:rgba(118,118,128,.18);--hair:rgba(60,60,67,.1);
+}
+html[data-style][data-mode]{
+  --g1:var(--surface);--g2:var(--surface);--border:var(--sep);--hi:transparent;--sheen:transparent;--glow:transparent;--tint:transparent;
+  --shadow:rgba(0,0,0,.12);--soft:var(--fill);--soft2:var(--fill);--inset:var(--fill);--base:transparent;
+  --sheet1:var(--surface);--sheet2:var(--surface);--tipbg:var(--surface);
+}
+html{background:var(--bg)}
+body{font-size:16px;letter-spacing:-.005em}
+.aurora{display:none!important}
+::view-transition-new(root){animation:none}
+
+/* ---------- tipografia ---------- */
+h1,h2,h3{font-family:var(--f-head);font-weight:700;letter-spacing:-.022em}
+h1{font-size:2rem;line-height:1.1}
+h2{font-size:1.2rem}
+.page-h{margin-bottom:18px}
+.section{margin:28px 0 8px}
+.section h2{font-size:1.2rem}
+.eyebrow{font-size:.82rem;color:var(--muted);text-transform:capitalize}
+a{color:var(--accent)}
+[data-mode="dark"] a{color:var(--accent)}
+
+/* ---------- superfícies: sólidas, sem sombra nem brilho ---------- */
+.card,.panel,.stat,.tile,.sheet,.kpi{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;border-radius:var(--r)}
+.card::before,.panel::before,.stat::before,.tile::before,.kpi::before,
+.card::after,.panel::after,.stat::after,.tile::after,.kpi::after,.btn::after{display:none}
+a.card,a.card:hover{transform:none;border-color:transparent}
+a.card:active,button.card:active{background:var(--surface2)}
+.empty{border:0;background:transparent;color:var(--muted);padding:22px 12px}
+.alert{border-left:3px solid var(--warn);box-shadow:none} .alert.bad{box-shadow:none}
+
+/* ---------- controles ---------- */
+.btn{background:var(--fill);border:0;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;border-radius:10px;color:var(--accent);font-weight:600;transition:opacity .15s}
+.btn:hover{box-shadow:none;border-color:transparent;opacity:.85}
+.btn:active{transform:none;opacity:.6}
+.btn.primary,[data-mode="light"] .btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:none;border:0}
+.btn.primary:hover{box-shadow:none}
+.btn.danger{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.btn.sm{border-radius:8px}
+.link{color:var(--accent)}
+.iconbtn{border:0;background:var(--fill);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;color:var(--accent)}
+.iconbtn:hover{transform:none;box-shadow:none}
+input,select,textarea{background:var(--fill);border:1px solid transparent;border-radius:10px;box-shadow:none;color:var(--text)}
+input:focus,select:focus,textarea:focus{border-color:transparent;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+select option{background:var(--surface)}
+label{color:var(--muted)}
+
+/* controle segmentado (abas) */
+.tabs{background:var(--fill);border:0;border-radius:9px;padding:2px;gap:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.tab{border-radius:7px;padding:6px 14px;color:var(--text);font-weight:500;border:0}
+.tab:hover{color:var(--text)}
+.tab.on{background:var(--surface);color:var(--text);border:0;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+[data-mode="dark"] .tab.on{background:#636366}
+.badge{background:var(--fill);border:0;color:var(--muted);font-weight:600}
+.badge.ok{color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.badge.bad{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.badge.mid{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.chip{background:var(--fill);border:0;color:var(--text)}
+.chip.on,.wd .chip:has(input:checked){background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);border:0}
+.steps i.on{background:var(--accent);box-shadow:none} .steps i.now{box-shadow:none}
+.sbtn{background:var(--fill);border:0} .sbtn i,.sbtn.e i{box-shadow:none}
+.bar i,.bar-v{background:var(--accent)!important}
+.bar.over i{background:var(--danger)!important}
+
+/* indicadores do painel: sem gradientes coloridos */
+.kpi,[data-mode="light"] .kpi{background:var(--surface);border:0}
+.kpi:hover{transform:none;box-shadow:none}
+.kpi .ki{background:none;border:0;box-shadow:none;width:auto;height:auto}
+.kpi .ki svg{stroke:var(--kc)}
+
+/* ---------- janela (modal) e avisos ---------- */
+#modal{background:rgba(0,0,0,.4);-webkit-backdrop-filter:none;backdrop-filter:none}
+.sheet{background:var(--surface);box-shadow:none;border-radius:14px 14px 0 0}
+.sheet header{background:var(--surface)}
+@media(min-width:620px){.sheet{border-radius:14px}}
+.timer,.focus-chip{background:var(--surface);border:.5px solid var(--sep);box-shadow:0 6px 20px rgba(0,0,0,.14);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- barra de abas (iOS) ---------- */
+.nav,body.nav-min .nav{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;margin:0;border-radius:0;gap:0;justify-content:space-around;
+  padding:5px 6px calc(4px + env(safe-area-inset-bottom));
+  background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border:0;border-top:.5px solid var(--sep);box-shadow:none}
+.nav a,.nav a.on{flex:1;width:auto;height:auto;flex-direction:column;gap:2px;padding:3px 0;border:0;border-radius:0;background:none;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;color:var(--muted);transition:color .15s}
+.nav a.on{color:var(--accent)}
+.nav a:hover svg{transform:none}
+.nav a .nav-l,.nav a.on .nav-l{display:block;font-size:.64rem;font-weight:500;letter-spacing:0}
+.nav a .nav-ic,.nav a.on .nav-ic{width:auto;height:auto;background:none;box-shadow:none;color:inherit;border-radius:0}
+.nav a svg,.nav a.on svg{width:24px;height:24px;stroke-width:1.7}
+.nav a.locked::after,.nav a.on.locked::after{top:1px;right:calc(50% - 17px);width:7px;height:7px;box-shadow:none}
+main#view{padding-bottom:calc(var(--nav-h) + 28px + env(safe-area-inset-bottom))}
+@media(min-width:900px){
+  /* barra lateral simples, como no Mac */
+  .nav,body.nav-min .nav{position:sticky;top:0;left:auto;right:auto;bottom:auto;height:100vh;width:210px;flex:none;flex-direction:column;justify-content:flex-start;gap:2px;
+    padding:22px 12px;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;border-right:.5px solid var(--sep);border-radius:0}
+  .nav .brand{text-align:left;font-family:var(--f-head);font-weight:700;font-size:1.3rem;margin:0 10px 16px;color:var(--text)}
+  .nav a,.nav a.on{flex:0;flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:8px;color:var(--text)}
+  .nav a .nav-l,.nav a.on .nav-l{font-size:.95rem}
+  .nav a svg,.nav a.on svg{width:20px;height:20px;color:var(--accent)}
+  .nav a.on{background:var(--fill)}
+  .nav a.locked::after,.nav a.on.locked::after{top:50%;right:10px;transform:translateY(-50%)}
+  main#view{padding:34px 40px 40px}
+}
+
+/* ---------- Dashboard: abas em texto ---------- */
+.dash-tabs{gap:18px;margin-bottom:20px;border-bottom:.5px solid var(--sep);padding-bottom:0}
+.dash-tabs a,.dash-tabs a.on{padding:10px 0;margin:0;border:0;border-radius:0;background:none;color:var(--muted);font-weight:500}
+.dash-tabs a.on{color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.dash-lock{background:none;border:0;color:var(--accent);width:32px;height:32px}
+.lock-ic{background:var(--fill);border:0}
+.lock-ic svg{stroke:var(--accent)}
+
+/* ---------- módulos ---------- */
+.mod-tile .ki{background:none;border:0;box-shadow:none;width:30px;height:30px}
+.mod-tile .ki svg{stroke:var(--accent)}
+.sc{background:var(--surface);border:0}
+.sc:hover{transform:none}
+.sc-i{background:var(--accent);color:var(--accent-ink)}
+.wx-h{background:var(--surface);border:0}
+.msg{border:0}
+.msg.user{background:var(--accent);color:var(--accent-ink)}
+.msg.assistant{background:var(--surface)}
+.school{border-left-width:3px}
+.gh.new{border:0;box-shadow:inset 3px 0 0 var(--warn)}
+.badge-c{border:0}
+.focus-run.pausa .focus-big{color:var(--good)}
+.focus-big{color:var(--text);font-weight:300}
+.lv-badge,.dot-badge{border:0}
+
+/* ---------- Início: lista agrupada ---------- */
+.home{max-width:640px;margin:0 auto}
+.h-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 18px}
+.h-top h1{margin:2px 0 0;font-size:2.1rem}
+.h-top .row{flex-wrap:nowrap;gap:8px;margin-bottom:4px}
+.h-top .iconbtn{width:36px;height:36px}
+.h-top .iconbtn svg{width:18px;height:18px}
+.ib-count{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:.66rem;font-weight:700;display:grid;place-items:center}
+.ai-main{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;height:52px;margin:0 0 12px;border:0;border-radius:12px;cursor:pointer;
+  background:var(--accent);color:var(--accent-ink);font:inherit;font-size:1.02rem;font-weight:600;transition:opacity .15s}
+.ai-main:active{opacity:.7}
+.ai-main svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.h-search{position:relative;margin-bottom:6px}
+.h-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:17px;height:17px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.h-search input{margin:0;padding:9px 12px 9px 34px;height:38px;border-radius:10px}
+.grp-h{display:flex;justify-content:space-between;align-items:baseline;margin:26px 4px 7px}
+.grp-h h2{margin:0;font-size:1.2rem}
+.grp-h a{font-size:.95rem}
+.group{background:var(--surface);border-radius:12px;overflow:hidden}
+.g-row{display:flex;align-items:center;gap:12px;min-height:50px;padding:9px 14px;color:var(--text);position:relative}
+a.g-row:active{background:var(--surface2)}
+.g-row+.g-row::before{content:"";position:absolute;top:0;left:48px;right:0;border-top:.5px solid var(--sep)}
+.g-ic{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--accent)}
+.g-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.g-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.g-t{font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-s{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-d{flex:none;max-width:45%;font-size:.95rem;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-d.big{font-size:1.25rem;color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+.g-chev{flex:none;width:8px;height:13px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+.g-empty{padding:14px;color:var(--muted);font-size:.95rem}
+.g-late .g-s{color:var(--danger)}
+
+/* ---------- restos do visual antigo no Painel ---------- */
+.hs,.hs.mid{background:var(--fill);border:0;box-shadow:none;border-radius:10px}
+.hs.mid .v{color:var(--accent)}
+.tile,.tile.red{background:var(--surface);border:0;box-shadow:none;color:var(--text)}
+.tile .ic,.tile.red .ic{background:none;border:0;box-shadow:none;width:auto;height:auto;justify-content:start}
+.tile .ic svg{stroke:var(--accent)}
+.tile.red .n{color:var(--accent)}
+.donut .seg.hot{filter:none}
+.chart path,.chart circle{filter:none!important}
+.spark .sa{display:none}
+.kpi{border-bottom:0!important}
+
+/* ---------- corrigindo cores de links nas listas ---------- */
+a.g-row,a.g-row:visited{color:var(--text)}
+.eyebrow{text-transform:none}
+.eyebrow::first-letter{text-transform:uppercase}
+
+/* ---------- hub de módulos: lista agrupada ---------- */
+.hub-search{position:relative;margin-bottom:4px}
+.hub-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:17px;height:17px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.hub-search input{margin:0;padding:9px 12px 9px 34px;height:38px;border-radius:10px}
+.hub{max-width:640px;margin:0 auto}
+.g-lock{flex:none;font-size:.78rem;color:var(--muted)}

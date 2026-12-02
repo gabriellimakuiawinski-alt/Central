@@ -682,7 +682,7 @@ function vDashboard() {
   const nm = String(S.settings?.business_name || '').trim().split(/\s+/)[0];
   const light = window.CentralTheme?.get().resolved === 'light';
   const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<div class="page-h reveal"><div><div class="eyebrow">${esc(hoje)}</div><h1>${greet}${nm ? ', ' + esc(nm) : ''}</h1></div>
+  return `<div class="page-h reveal"><div><div class="eyebrow">${esc(hoje)}</div><h1>Visão geral</h1></div>
   <div class="row"><div class="tabs">${per.map(([k, n]) => `<button class="tab ${S.period === k ? 'on' : ''}" data-action="period" data-p="${k}">${n}</button>`).join('')}</div>
     <button class="iconbtn" data-action="toggle-mode" aria-label="${light ? 'Usar tema escuro' : 'Usar tema claro'}" title="${light ? 'Tema escuro' : 'Tema claro'}"><svg viewBox="0 0 24 24">${light ? ICON.moon : ICON.sun}</svg></button>
     <a class="iconbtn" href="#/config" aria-label="Aparência" title="Aparência"><svg viewBox="0 0 24 24">${ICON.palette}</svg></a></div></div>
