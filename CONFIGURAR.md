@@ -1,4 +1,4 @@
-# Configurar o app pessoal da Central (feito em 02/12/2026)
+# Configurar a Central (atualizado em 02/12/2026)
 
 O código de todas as fases está no ar. Faltam só os passos que dependem de você (acesso ao GitHub, ao painel do Supabase e às suas contas). Faça na ordem; cada passo é independente do seguinte, e a Central continua funcionando no meio do caminho.
 
@@ -6,19 +6,19 @@ O código de todas as fases está no ar. Faltam só os passos que dependem de vo
 O código está no `main` (GitHub Pages publicado), a migração `20261202_central_app_pessoal.sql` foi aplicada e o agendador já está rodando a cada 5 minutos. As 3 Edge Functions novas (`news-feed`, `central-cron`, `assistant`) estão publicadas.
 
 ## 3. Ligar as notificações (1 min, em cada aparelho)
-Abra a Central > Ajustes > Notificações > **Ativar** > **Testar**. No celular, faça isso com o app instalado na tela inicial. Escolha também o horário do resumo da manhã (padrão 7h).
+Abra a Central > **Dashboard** (pede senha ou biometria) > aba **Ajustes** > Notificações > **Ativar** > **Testar**. No celular, faça isso com o app instalado na tela inicial. Escolha também o horário do resumo da manhã (padrão 7h).
 
 ## 4. Primeiros passos nos módulos
 - **Tempo:** Módulos > Tempo > escolha sua cidade.
-- **Treino:** Módulos > Treino > "Carregar 53 exercícios básicos", depois crie os treinos e marque os dias da semana.
+- **Treino:** aba Treino (barra de baixo) > "Carregar 53 exercícios básicos", depois crie os treinos e marque os dias da semana.
 - **Notícias:** "Adicionar fontes sugeridas" (g1, BBC Brasil, Tecnoblog, Canaltech, Olhar Digital) ou cadastre as suas.
 - **Projetos pessoais:** confirme a conta `gabriellimakuiawinski-alt` (pode adicionar as outras contas suas).
-- **Escola:** cadastre as matérias; cada prazo cria um lembrete na véspera, às 18h.
+- **Escola:** aba Escola > Matérias > cadastre as matérias; cada prazo cria um lembrete na véspera, às 18h.
 
 ## 5. Assistente de IA (opcional, tem custo por uso)
 1. Crie uma chave em https://console.anthropic.com (API Keys) e, em Billing > Limits, defina um teto baixo (ex.: US$ 5/mês).
 2. Supabase > Edge Functions > Secrets > adicione `ANTHROPIC_API_KEY` com a chave.
-3. Na Central, Assistente > Ajustes: o limite padrão é 30 perguntas por 24 h.
+3. Na Central, botão **Perguntar à IA** no Início > Ajustes: o limite padrão é 30 perguntas por 24 h.
 
 Escolhi a API da Anthropic (modelo Haiku, o mais barato) porque era uma decisão em aberto no plano. Para trocar o modelo, crie o secret `ANTHROPIC_MODEL`.
 
@@ -28,7 +28,7 @@ Usa o mesmo projeto do Google Cloud do backup no Drive:
 2. "Tela de consentimento OAuth" > Escopos > adicione `.../auth/calendar.readonly`.
 3. Na Central, Módulos > Agenda Google > Conectar.
 
-Se o backup no Drive ainda não foi configurado, siga primeiro Ajustes > Backup > "Como configurar".
+Se o backup no Drive ainda não foi configurado, siga primeiro Dashboard > Ajustes > Backup > "Como configurar".
 
 ## 7. Apps Windows e Android (10 min, uma vez)
 As chaves de assinatura estão no arquivo separado `chaves-central.zip` (**não** coloque esse arquivo no repositório).
@@ -51,3 +51,11 @@ Observações:
 - O login do Google (Drive e Agenda) não funciona dentro dos apps; conecte pelo navegador.
 - O alarme no relógio só funciona no app Android. No site, use lembretes com horário (chegam como notificação).
 - Google Play (teste interno) não foi configurado: precisa de conta de desenvolvedor (taxa única de cerca de US$ 25).
+
+## 8. Senha e acesso
+- A senha só é pedida para abrir o **Dashboard** (clientes, projetos, dinheiro, ajustes). O resto abre direto.
+- Ninguém consegue ver a senha no Supabase (ela fica embaralhada). Para trocar: Dashboard > Ajustes > Segurança > Trocar senha.
+- Esqueceu a senha: Supabase > Authentication > Users > seu usuário > **Send password recovery**. Depois, a Central pede a **chave de recuperação do cofre** para reabrir as senhas guardadas dos projetos.
+- Salve a senha num gerenciador de senhas e ative a biometria no celular.
+
+A lista completa do que falta está no [README](README.md#pendências).

@@ -55,9 +55,8 @@ vault_keys, clients, projects, project_services, payments, expenses, project_lin
 - Pendente de teste com login real: tudo da fase 2 foi testado só na prévia com dados de exemplo; a Edge Function `site-check` está publicada mas não foi chamada com sessão real; o Drive depende do ID de cliente do usuário.
 
 ## Pendências / ideias
-1. ~~Restaurar backup dentro do app~~ FEITO. Ainda não testado com login real.
-2. ~~Backup no Google Drive~~ FEITO (falta o usuário criar o ID de cliente OAuth).
-3. Boleto/Pix automático com confirmação (exige banco/PSP), Gmail, status de deploy do GitHub.
+A lista atualizada (configuração, testes com login real e desenvolvimento) fica no **README.md, seção Pendências**. Manter as duas em sincronia ao concluir algo.
+- Principais em aberto (02/12/2026): calendário de vencimentos de domínio/hospedagem dos clientes; Agenda Google com refresh token no servidor (e criar eventos); decidir se Notas vão para o Dashboard; opção de fonte em Ajustes ficou sem efeito no minimal.css; juntar styles.css + minimal.css; primeiro build dos apps no Actions; tudo de 02/12 testado só com banco falso.
 
 ## Lead Finder (módulo de prospecção, pessoal — sem relação com a Founders)
 - Arquivos: `leads.js` (telas, CRM), `lead-providers.js` (fontes de dados + normalização). Ligado ao `app.js` por `LF.init/view/actions/forms/onChange`; rota `#/leads` e `#/leads/<id>`.
