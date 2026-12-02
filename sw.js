@@ -1,5 +1,5 @@
 // Cache só do "esqueleto" do app (arquivos estáticos). Dados do Supabase nunca passam por aqui.
-const CACHE = 'central-v14';
+const CACHE = 'central-v15';
 const SHELL = ['./', 'index.html', 'styles.css', 'minimal.css', 'glass.css', 'app.js', 'leads.js', 'lead-providers.js', 'lead-score.js', 'lead-messages.js', 'crypto.js', 'config.js', 'theme.js', 'extras.js', 'vendor/qrcode.mjs', 'vendor/supabase.js', 'manifest.webmanifest', 'icons/icon-192.png',
   'modules/index.js', 'modules/ctx.js', 'modules/treino.js', 'modules/tempo.js', 'modules/noticias.js', 'modules/foco.js', 'modules/projetos.js', 'modules/financas.js',
   'modules/escola.js', 'modules/habitos.js', 'modules/notas.js', 'modules/atalhos.js', 'modules/agenda.js', 'modules/assistente.js', 'modules/alarme.js', 'modules/seguranca.js', 'modules/push.js'];
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // Rede primeiro (pega atualizações); se estiver offline, usa o cache.
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' }) // revalida sempre: o GitHub Pages guarda arquivos por 10 min
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));

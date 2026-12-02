@@ -112,7 +112,7 @@ main#view{padding-bottom:calc(var(--nav-h) + 56px + env(safe-area-inset-bottom))
 .g-ic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
 .g-ic svg{width:18px;height:18px}
 .h-search input{border-radius:999px;height:44px;padding-left:40px}
-.h-search svg{left:15px}
+.h-search svg{left:15px;z-index:2;pointer-events:none}
 
 /* botão grande da IA */
 .ai-hero{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:128px;margin:0 0 18px;padding:20px 22px;text-align:left;cursor:pointer;
@@ -143,3 +143,12 @@ main#view{padding-bottom:calc(var(--nav-h) + 56px + env(safe-area-inset-bottom))
   html[data-style][data-mode="dark"]{--gl-bg:rgba(36,38,66,.92);--gl-bg2:rgba(52,54,90,.95)}
   html[data-style][data-mode="light"]{--gl-bg:rgba(255,255,255,.92);--gl-bg2:#fff}
 }
+
+/* botão da IA: mesmo visual grande mesmo com uma versão antiga do script em cache */
+.ai-main{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:10px;width:100%;height:132px;margin:0 0 18px;padding:18px 22px;
+  border-radius:32px;overflow:hidden;font-size:1.5rem;font-weight:700;letter-spacing:-.02em;text-align:left;color:#fff;
+  background:color-mix(in srgb,var(--accent) 82%,transparent);border:1px solid rgba(255,255,255,.4);
+  -webkit-backdrop-filter:blur(22px) saturate(190%);backdrop-filter:blur(22px) saturate(190%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),0 16px 40px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .18s}
+.ai-main:active{transform:scale(.975);opacity:1}
+.ai-main svg{width:34px;height:34px;padding:9px;box-sizing:content-box;border-radius:50%;background:rgba(255,255,255,.26);border:1px solid rgba(255,255,255,.5)}
