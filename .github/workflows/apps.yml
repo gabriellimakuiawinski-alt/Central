@@ -43,6 +43,15 @@ jobs:
           workspaces: apps/windows/src-tauri -> target
       - run: npm install
       - run: node set-version.mjs ${{ env.VERSION }}
+      - name: Sem chave de assinatura, gera o instalador sem atualização automática
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY ausente: instalador sem atualização automática"
+            node -e "const f='src-tauri/tauri.conf.json',c=JSON.parse(fs.readFileSync(f));c.bundle.createUpdaterArtifacts=false;fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          fi
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
