@@ -120,7 +120,7 @@ jobs:
         with:
           name: central-android
           path: ${{ github.workspace }}/Central-*.apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.VERSION }}
-          files: ${{ github.workspace }}/Central-*.apk
+      - name: Anexar o APK ao Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$VERSION" "$GITHUB_WORKSPACE"/Central-*.apk --clobber --repo "$GITHUB_REPOSITORY"
