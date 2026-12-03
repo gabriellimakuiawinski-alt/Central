@@ -110,6 +110,7 @@ export function timerGet() {
   try { const t = JSON.parse(localStorage.getItem('central.timer') || 'null'); return t && t.pid && t.start ? t : null; } catch { return null; }
 }
 export const timerStart = (pid) => { try { localStorage.setItem('central.timer', JSON.stringify({ pid, start: Date.now() })); } catch { /* sem armazenamento */ } };
+export const timerRestore = (t) => { try { localStorage.setItem('central.timer', JSON.stringify(t)); } catch { /* idem */ } };
 export const timerClear = () => { try { localStorage.removeItem('central.timer'); } catch { /* idem */ } };
 export const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 export const fmtHours = (min) => { const m = Math.round(min || 0); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`; };

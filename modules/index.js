@@ -226,7 +226,7 @@ const catOf = (id) => CATALOG.find((c) => c.id === id);
 const DEF_MODS = ['tempo', 'agenda', 'noticias', 'projetos', 'lembretes', 'alarme'];
 const MAX_MODS = 8;
 const HKEY = 'central.home';
-// Preferências da tela inicial (ficam só neste aparelho): módulos nas bolhas, ordem, jeito de mostrar e giro da roda.
+// Preferências da tela inicial (compartilhadas entre aparelhos pelo sync.js): módulos nas bolhas, ordem, jeito de mostrar e giro da roda.
 function homePrefs() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(HKEY) || 'null'); } catch { /* sem preferências */ }
@@ -235,6 +235,7 @@ function homePrefs() {
 }
 function savePrefs(p) { try { localStorage.setItem(HKEY, JSON.stringify(p)); } catch { /* modo privado */ } }
 let ROT = homePrefs().rot;
+window.addEventListener('central:sync', () => { ROT = homePrefs().rot; });
 let enterNext = true; // a entrada animada roda só ao chegar no Início, não a cada redesenho
 window.addEventListener('hashchange', () => { enterNext = true; });
 const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'calm';

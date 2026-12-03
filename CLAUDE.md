@@ -114,5 +114,10 @@ Plano completo no doc "Plano da Central — app pessoal tudo-em-um" (Claude Docs
 - Os apps mandam a versão no user agent (`CentralWindows/x.y.z`, `CentralAndroid/x.y.z`); se `app_config.min_version` for maior, o site pede para atualizar.
 - Google Play (teste interno) não configurado: precisa de conta de desenvolvedor (taxa única). Hoje o APK é instalado direto.
 
+## Sincronização entre aparelhos (03/12/2026)
+- Pedido do usuário: tudo compartilhado entre site, app Android e app Windows. `sync.js` espelha as chaves de `KEYS` (tema, tela inicial, cronômetros, eventos da agenda, última checagem do GitHub) na tabela `app_state` (migração `20261203_app_state.sql`).
+- Preferência nova que deva valer em todos os aparelhos: incluir a chave em `KEYS`. Login, biometria, permissão de notificação e tokens do Google continuam por aparelho.
+- Encerrar cronômetro sempre passa por `claim()` para não salvar em dobro.
+
 ## Testes locais
 Sem acesso ao Supabase real, a interface foi testada com um cliente Supabase falso em memória (Playwright, servindo a pasta com `python3 -m http.server 8080`). Nada disso fica no repositório.

@@ -3,6 +3,7 @@ import * as V from './crypto.js';
 import * as LF from './leads.js';
 import * as X from './extras.js';
 import * as MOD from './modules/index.js';
+import * as SY from './sync.js';
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -379,6 +380,7 @@ function lock() {
   if (S.booted) route(); else showLock(false);
 }
 async function logout() {
+  SY.forget();
   try { await sb.auth.signOut(); } catch {}
   await V.disableBiometric();
   Object.assign(S, { user: null, vaultRow: null, dk: null, loginPassword: null, settings: null, reminders: [], booted: false }, PROTECTED_EMPTY());
@@ -489,7 +491,18 @@ const ICON = {
   modulos: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
+// outro aparelho mudou algo: aplica o tema e redesenha, sem interromper quem está digitando
+function applyRemote(keys) {
+  window.CentralTheme.reload();
+  dispatchEvent(new Event('central:sync'));
+  if (!S.booted) return;
+  renderTimer();
+  if (!document.activeElement?.matches('input, textarea, select') && !document.querySelector('#modal form')) rerenderKeepScroll();
+}
 async function enterApp() {
+  await SY.start(sb, applyRemote);
+  window.CentralTheme.reload();
+  dispatchEvent(new Event('central:sync'));
   await Promise.all([loadOpen(), S.dk ? loadProtected() : null, MOD.loadAll()]);
   // barra de baixo: o que mais se usa no dia a dia + Dashboard (tudo de sites/dinheiro, com senha) + todos os módulos
   const items = [['inicio', 'Início', '#/inicio'], ['treino', 'Treino', '#/m/treino'], ['escola', 'Escola', '#/m/escola'], ['dashboard', 'Dashboard', '#/painel'], ['modulos', 'Módulos', '#/m']];
@@ -1524,7 +1537,10 @@ const act = {
     const d = await askModal('Salvar horas', `<form data-form="ask" class="stack"><p class="muted small" style="margin:0">${esc(projectOf(t.pid)?.name || '')}</p><label>Tempo (minutos)<input name="min" type="number" min="1" max="1440" value="${mins}" required></label><label>O que foi feito<input name="note" maxlength="500"></label>
       <div class="row"><button class="btn primary">Salvar</button><button type="button" class="btn danger" data-action="timer-discard">Descartar tempo</button></div></form>`);
     if (!d) return;
-    const row = await save('time_entries', null, { project_id: t.pid, minutes: Math.max(1, Math.min(1440, Number(d.min) || mins)), note: nn(d.note), worked_on: today() });
+    if (!(await SY.claim('central.timer'))) { renderTimer(); rerenderKeepScroll(); return toast('Esse cronômetro já foi encerrado em outro aparelho', true); }
+    let row;
+    try { row = await save('time_entries', null, { project_id: t.pid, minutes: Math.max(1, Math.min(1440, Number(d.min) || mins)), note: nn(d.note), worked_on: today() }); }
+    catch (err) { X.timerRestore(t); renderTimer(); throw err; }
     X.timerClear(); S.timeEntries = [row, ...S.timeEntries]; renderTimer(); toast('Horas salvas'); rerenderKeepScroll();
   }),
   'timer-discard': () => { X.timerClear(); closeModal(null); renderTimer(); toast('Cronômetro descartado'); rerenderKeepScroll(); },

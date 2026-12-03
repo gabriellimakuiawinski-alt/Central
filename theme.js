@@ -1,6 +1,6 @@
 // Temas da Central: paleta de cores, modo claro/escuro, fonte e animações do fundo.
 // Carregado no <head> (antes do CSS) para a página já abrir com o tema certo, sem piscar.
-// Preferências ficam só neste aparelho (localStorage); nada vai para o servidor.
+// Preferências ficam no localStorage e são compartilhadas entre aparelhos pelo sync.js.
 (function () {
   'use strict';
   const STYLES = [
@@ -68,5 +68,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildBackdrop); else buildBackdrop();
 
-  window.CentralTheme = { STYLES, FONTS, MODES, MOTIONS, ACCENTS, get, set, apply };
+  const reload = () => { for (const k of Object.keys(mem)) delete mem[k]; apply(); };
+  window.CentralTheme = { STYLES, FONTS, MODES, MOTIONS, ACCENTS, get, set, apply, reload };
 })();

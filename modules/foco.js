@@ -1,6 +1,7 @@
 // Modo foco: timer Pomodoro ligado a um projeto, matéria ou tarefa. O timer vive neste aparelho
 // (localStorage) e a sessão concluída vai para focus_sessions.
 import { C, M, rows, ins, del, drop, today, addDays, e, head, empty, autoHabit, SVG, sum } from './ctx.js';
+import { claim } from '../sync.js';
 
 const KEY = 'central.focus';
 const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
@@ -56,8 +57,9 @@ async function tick() {
   finishing = true;
   try {
     if (t.mode === 'foco') {
-      await saveSession(t, t.minutes);
-      set({ ...t, mode: 'pausa', start: Date.now(), end: Date.now() + brk() * 60e3 });
+      const pause = { ...t, mode: 'pausa', start: Date.now(), end: Date.now() + brk() * 60e3 };
+      if (!(await claim(KEY, JSON.stringify(pause)))) { finishing = false; return; } // outro aparelho já salvou
+      try { await saveSession(t, t.minutes); } catch (err) { set(t); throw err; }
       notify('Foco concluído', `${t.minutes} min em ${t.name || 'foco'}. Pausa de ${brk()} min.`);
     } else { set(null); notify('Pausa acabou', 'Hora de voltar.'); }
   } catch (err) { console.warn('foco', err); }
@@ -110,7 +112,7 @@ export const focusMinutes = (pred) => sum((M.focus || []).filter(pred), (s) => s
 
 export const actions = {
   'fc-stop': async () => { const t = get(); if (t?.mode === 'foco' && !(await C.confirmModal('Cancelar este foco sem salvar?', 'Cancelar foco'))) return; set(null); tick(); C.route(); },
-  'fc-finish': () => C.guard(async () => { const t = get(); if (!t) return; const m = (Date.now() - t.start) / 60e3; set(null); if (m >= 1) await saveSession(t, m); C.toast(`Sessão salva: ${fmtH(m)}`); tick(); C.route(); }),
+  'fc-finish': () => C.guard(async () => { const t = get(); if (!t) return; const m = (Date.now() - t.start) / 60e3; if (!(await claim(KEY))) { tick(); C.route(); return C.toast('Esse foco já foi encerrado em outro aparelho', true); } set(null); if (m >= 1) { try { await saveSession(t, m); } catch (err) { set(t); throw err; } } C.toast(`Sessão salva: ${fmtH(m)}`); tick(); C.route(); }),
   'fc-perm': async () => { try { await Notification.requestPermission(); } catch { /* sem suporte */ } C.route(); },
   'fc-del': (el) => C.guard(async () => { if (!(await C.confirmModal('Excluir esta sessão?'))) return; await del('focus_sessions', el.dataset.id); drop(M.focus, el.dataset.id); C.route(); }),
 };
