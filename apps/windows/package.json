@@ -5,6 +5,7 @@
   "description": "App Windows da Central (Tauri). Abre o site publicado; o próprio app se atualiza pelos Releases do GitHub.",
   "scripts": {
     "icons": "tauri icon ../../icons/icon-512.png",
+    "tauri": "tauri",
     "build": "tauri build",
     "dev": "tauri dev"
   },
