@@ -106,6 +106,10 @@ Plano completo no doc "Plano da Central — app pessoal tudo-em-um" (Claude Docs
 - **Finanças pessoais**: separadas das despesas dos projetos; "Lançar como entrada" importa pagamentos recebidos de clientes (fin_transactions.payment_id único).
 - **Backup**: "Exportar tudo" inclui as tabelas dos módulos (`MOD.dumpTables()`), e a restauração também (`MOD.RESTORE_ORDER`).
 
+## Assistente e voz (17/12/2026)
+- A função `assistant` usa o **Gemini** (secret `GEMINI_API_KEY`), não mais a Anthropic, e salva só depois do "sim". O código publicado (`assistant` com `acoes.ts`, `transcrever`, `central-mcp`) está só no Supabase: a cópia em `supabase/functions/` está antiga, não publicar a partir dela.
+- Voz: no Chrome/Edge usa o reconhecimento do navegador; nos apps (e navegadores sem ele) `modules/assistente.js` grava, detecta o silêncio e manda um WAV 16 kHz para a função `transcrever`. No Android a permissão de microfone e a fala (`CentralAlarm.speak/stop`) exigem APK 0.9.2 ou mais novo.
+
 ## Apps Windows e Android (`apps/`)
 - Os dois abrem `https://gabriellimakuiawinski-alt.github.io/Central/`, então telas e lógica se atualizam com o push no main (GitHub Pages). Só a "casca" nativa precisa de versão nova.
 - `apps/windows`: Tauri 2, instalador NSIS, atualizador (plugin updater) que lê `releases/latest/download/latest.json` e instala versões assinadas. Chave pública no `tauri.conf.json`; a privada vai no secret `TAURI_SIGNING_PRIVATE_KEY` do GitHub.

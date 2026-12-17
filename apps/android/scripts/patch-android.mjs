@@ -28,6 +28,8 @@ public class MainActivity extends BridgeActivity {
 const manPath = 'android/app/src/main/AndroidManifest.xml';
 let man = fs.readFileSync(manPath, 'utf8');
 if (!man.includes('SET_ALARM')) man = man.replace('</manifest>', '    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />\n    <queries>\n        <intent><action android:name="android.intent.action.SET_ALARM" /></intent>\n        <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>\n    </queries>\n</manifest>');
+// conversa por voz: microfone (o WebView pede a permissão na primeira vez) e acesso ao leitor de voz
+if (!man.includes('RECORD_AUDIO')) man = man.replace('</manifest>', '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n    <queries>\n        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>\n    </queries>\n</manifest>');
 fs.writeFileSync(manPath, man);
 
 // versão vinda do workflow (tag v1.2.3 → versionName 1.2.3, versionCode 10203)
@@ -57,4 +59,4 @@ const cfgPath = 'capacitor.config.json';
 const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
 cfg.android.appendUserAgent = `CentralAndroid/${ver}`;
 fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
-console.log('Android preparado: plugin de alarme, permissão, assinatura e versão', ver);
+console.log('Android preparado: plugin de alarme e voz, permissões, assinatura e versão', ver);

@@ -1,14 +1,18 @@
 // Assistente de IA: chat que responde com base nos dados do painel. A IA roda na Edge Function "assistant";
-// a chave fica só lá. A voz usa o reconhecimento do próprio navegador. Finanças e clientes só vão junto quando você marca a opção na pergunta.
+// a chave fica só lá. A voz usa o reconhecimento do navegador; nos apps (ou sem ele) grava o áudio e a Edge Function "transcrever" escreve. Finanças e clientes só vão junto quando você marca a opção na pergunta.
 import { C, M, rows, fn, e, head, empty, saveSettings } from './ctx.js';
 import { eventsOn } from './agenda.js';
 import { mod as tempo } from './tempo.js';
 
 const A = { sending: false, money: false, used: null, focus: false };
-// Conversa por voz: usa o reconhecimento e a fala do próprio navegador (não existe em todo lugar).
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const temVoz = !!SR && 'speechSynthesis' in window;
-const V = { on: false, state: '', rec: null, silencios: 0, money: false };
+// Conversa por voz. No Chrome/Edge usa o reconhecimento do navegador; nos apps ele não funciona, então grava.
+const nativo = /Central(Android|Windows)\//.test(navigator.userAgent) || !!window.Capacitor?.isNativePlatform?.();
+const SR = nativo ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
+const AC = window.AudioContext || window.webkitAudioContext;
+const temVoz = !!SR || (!!navigator.mediaDevices?.getUserMedia && !!AC);
+const sintese = window.speechSynthesis; // o app Android não tem: a fala vem do plugin nativo
+const vozNativa = () => window.Capacitor?.Plugins?.CentralAlarm;
+const V = { on: false, state: '', rec: null, audio: null, silencios: 0, money: false };
 const ESTADOS = { ouvindo: 'Ouvindo… pode falar.', pensando: 'Pensando…', falando: 'Respondendo…' };
 const QUICK = ['O que tenho hoje?', 'O que vence esta semana?', 'Qual meu treino de hoje?', 'Me ajuda a planejar a tarde'];
 // texto simples com quebras de linha e **negrito**
@@ -24,7 +28,7 @@ export const mod = {
     return head('Assistente', '<button class="btn sm" data-action="ai-settings">Ajustes</button>') + `
     <div class="chat" id="chat-box">${M.chat.map((m) => `<div class="msg ${m.role}">${fmt(m.content)}</div>`).join('') || `<div class="empty">Pergunte sobre treino, agenda, lembretes, escola, hábitos e metas. ${st.ai_include_money ? '' : 'Finanças e clientes só entram quando você marcar a opção abaixo.'}</div>`}
       ${A.sending ? '<div class="msg assistant typing"><i></i><i></i><i></i></div>' : ''}</div>
-    ${temVoz ? `<div class="row" style="margin-top:10px;align-items:center"><button type="button" class="btn ${V.on ? 'danger' : ''}" data-action="ai-voice">${V.on ? 'Parar conversa' : 'Conversar por voz'}</button><span class="small muted" role="status">${V.on ? ESTADOS[V.state] || '' : ''}</span></div>` : '<p class="small muted" style="margin-top:8px">Conversa por voz não disponível aqui. Abra a Central no Chrome ou no Edge.</p>'}
+    ${temVoz ? `<div class="row" style="margin-top:10px;align-items:center"><button type="button" class="btn ${V.on ? 'danger' : ''}" data-action="ai-voice">${V.on ? 'Parar conversa' : 'Conversar por voz'}</button><span class="small muted" role="status">${V.on ? ESTADOS[V.state] || '' : ''}</span></div>` : '<p class="small muted" style="margin-top:8px">Conversa por voz não disponível neste aparelho.</p>'}
     <div class="row chips" style="margin:10px 0">${QUICK.map((q) => `<button class="chip" data-action="ai-quick" data-q="${e(q)}" ${A.sending ? 'disabled' : ''}>${e(q)}</button>`).join('')}</div>
     <form class="chat-in" data-form="ai-send"><textarea name="message" rows="2" maxlength="2000" placeholder="Escreva sua pergunta…" required ${A.sending ? 'disabled' : ''} ${A.focus ? 'autofocus' : ''}></textarea><button class="btn primary" ${A.sending ? 'disabled' : ''}>Enviar</button></form>
     ${!C.unlocked() ? '<p class="small muted" style="margin-top:8px">Finanças e clientes ficam fora das respostas enquanto a área protegida estiver bloqueada.</p>' : st.ai_include_money ? '' : `<label class="switch small" style="margin-top:8px"><input type="checkbox" data-action-change="ai-money" ${A.money ? 'checked' : ''}><span>Incluir finanças e clientes nesta pergunta</span></label>`}
@@ -56,23 +60,126 @@ function falar(texto) {
   const limpo = String(texto).replace(/\*\*/g, '').replace(/✓/g, 'Feito:').replace(/✗/g, 'Falhou:').replace(/·/g, ',');
   const partes = limpo.split(/\n+|(?<=[^0-9\s][.!?])\s+/).map((p) => p.trim()).filter(Boolean);
   return partes.reduce((fila, p) => fila.then(() => (!V.on ? null : new Promise((ok) => {
+    const t = setTimeout(ok, 4000 + p.length * 120); // alguns aparelhos não avisam o fim
+    const fim = () => { clearTimeout(t); ok(); };
+    if (vozNativa()?.speak) return void vozNativa().speak({ text: p }).then(fim, fim);
+    if (!sintese) return fim(); // sem voz: a resposta fica só escrita
     const u = new SpeechSynthesisUtterance(p);
     u.lang = 'pt-BR';
-    const t = setTimeout(ok, 4000 + p.length * 120); // alguns navegadores não avisam o fim
-    u.onend = u.onerror = () => { clearTimeout(t); ok(); };
-    speechSynthesis.speak(u);
+    u.onend = u.onerror = fim;
+    sintese.speak(u);
   }))), Promise.resolve());
+}
+function calar() {
+  sintese?.cancel();
+  vozNativa()?.stop?.().catch(() => {});
 }
 function parar(aviso) {
   if (!V.on) return;
   V.on = false;
   V.rec?.abort(); V.rec = null;
-  speechSynthesis.cancel();
+  V.audio?.close().catch(() => {}); V.audio = null;
+  calar();
   if (aviso) C.toast(aviso, true);
   C.route();
 }
+const semMicrofone = () => (nativo ? 'Libere o microfone para o app. Se ele nem perguntar, instale a versão nova da Central.' : 'Libere o microfone para conversar por voz.');
+// junta os blocos, reduz para 16 kHz mono e devolve um WAV em base64
+function paraWav(blocos, taxa) {
+  const total = blocos.reduce((a, b) => a + b.length, 0);
+  const tudo = new Float32Array(total);
+  blocos.reduce((pos, b) => { tudo.set(b, pos); return pos + b.length; }, 0);
+  const alvo = Math.min(16000, taxa), passo = taxa / alvo, n = Math.floor(total / passo);
+  const v = new DataView(new ArrayBuffer(44 + n * 2));
+  const txt = (p, t) => [...t].forEach((c, i) => v.setUint8(p + i, c.charCodeAt(0)));
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, alvo, true); v.setUint32(28, alvo * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const de = Math.floor(i * passo), ate = Math.max(de + 1, Math.floor((i + 1) * passo));
+    let soma = 0;
+    for (let k = de; k < ate; k++) soma += tudo[k];
+    v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, soma / (ate - de))) * 0x7fff, true);
+  }
+  const bytes = new Uint8Array(v.buffer);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// grava até a pessoa parar de falar; devolve o WAV, ou null se só houve silêncio
+function gravar(ctx, controle) {
+  return new Promise((ok, falha) => {
+    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((stream) => {
+      const soltar = () => stream.getTracks().forEach((t) => t.stop());
+      if (controle.cancelado) { soltar(); return ok(null); }
+      const fonte = ctx.createMediaStreamSource(stream), no = ctx.createScriptProcessor(4096, 1, 1);
+      const blocos = [];
+      let piso = 1, seguidos = 0, falando = false, quieto = 0, tempo = 0, acabou = false;
+      const fim = (temFala) => {
+        if (acabou) return;
+        acabou = true; clearTimeout(guarda);
+        no.onaudioprocess = null; fonte.disconnect(); no.disconnect(); soltar();
+        ok(temFala ? paraWav(blocos, ctx.sampleRate) : null);
+      };
+      const guarda = setTimeout(() => fim(falando), 35000); // caso o áudio não chegue
+      controle.abort = () => { controle.cancelado = true; fim(false); };
+      no.onaudioprocess = (ev) => {
+        const x = ev.inputBuffer.getChannelData(0), dur = x.length / ctx.sampleRate;
+        const vol = Math.sqrt(x.reduce((a, s) => a + s * s, 0) / x.length);
+        piso = Math.min(piso, vol);
+        const alto = vol > Math.max(0.015, Math.min(piso * 3, 0.06));
+        blocos.push(x.slice()); tempo += dur;
+        if (!falando) {
+          seguidos = alto ? seguidos + 1 : 0;
+          if (seguidos >= 2) falando = true;
+          else if (blocos.length > 5) blocos.shift(); // guarda só o comecinho antes da fala
+          if (!falando && tempo >= 8) fim(false);
+          return;
+        }
+        quieto = alto ? 0 : quieto + dur;
+        if (quieto >= 1.3 || tempo >= 30) fim(true);
+      };
+      fonte.connect(no); no.connect(ctx.destination);
+    }, falha);
+  });
+}
+// o que fazer com a fala entendida: envia, lê a resposta e volta a ouvir
+async function responder(dito, meu) {
+  if (!V.on || V.rec !== meu) return;
+  if (!dito) {
+    if (++V.silencios >= 2) return parar('Conversa encerrada: não ouvi nada.');
+    return ouvir();
+  }
+  V.silencios = 0; V.state = 'pensando';
+  A.money = V.money;
+  const resposta = await send(dito);
+  if (!V.on || V.rec !== meu) return;
+  if (resposta === null) return parar();
+  V.state = 'falando'; C.route(); scrollChat();
+  await falar(resposta);
+  if (V.on && V.rec === meu) ouvir();
+}
+async function ouvirGravando() {
+  const controle = { cancelado: false, abort() { this.cancelado = true; } };
+  V.rec = controle; V.state = 'ouvindo';
+  C.route(); scrollChat();
+  try {
+    const audio = await gravar(V.audio, controle);
+    if (!V.on || V.rec !== controle) return;
+    let dito = '';
+    if (audio) {
+      V.state = 'pensando'; C.route(); scrollChat();
+      dito = ((await fn('transcrever', { audio })).text || '').trim();
+    }
+    await responder(dito, controle);
+  } catch (err) {
+    if (!V.on || V.rec !== controle) return;
+    parar(err.name === 'NotAllowedError' || err.name === 'SecurityError' ? semMicrofone() : err.name === 'NotFoundError' ? 'Não achei um microfone neste aparelho.' : err.message);
+  }
+}
 function ouvir() {
   if (!V.on) return;
+  if (!SR) return void ouvirGravando();
   const rec = new SR();
   let dito = '';
   V.rec = rec; V.state = 'ouvindo';
@@ -80,31 +187,18 @@ function ouvir() {
   rec.onresult = (ev) => { dito = Array.from(ev.results).map((r) => r[0].transcript).join(' ').trim(); };
   rec.onerror = (ev) => {
     if (ev.error === 'no-speech' || ev.error === 'aborted') return;
-    parar(ev.error === 'not-allowed' ? 'Libere o microfone para conversar por voz.' : 'A voz não funcionou neste aparelho (' + ev.error + ').');
+    parar(ev.error === 'not-allowed' ? semMicrofone() : 'A voz não funcionou neste aparelho (' + ev.error + ').');
   };
-  rec.onend = async () => {
-    if (!V.on || V.rec !== rec) return;
-    if (!dito) {
-      if (++V.silencios >= 2) return parar('Conversa encerrada: não ouvi nada.');
-      return ouvir();
-    }
-    V.silencios = 0; V.state = 'pensando';
-    A.money = V.money;
-    const resposta = await send(dito);
-    if (!V.on || V.rec !== rec) return;
-    if (resposta === null) return parar();
-    V.state = 'falando'; C.route(); scrollChat();
-    await falar(resposta);
-    if (V.on && V.rec === rec) ouvir();
-  };
+  rec.onend = () => responder(dito, rec);
   try { rec.start(); } catch { return parar('Não consegui ligar o microfone.'); }
   C.route(); scrollChat();
 }
 function iniciarVoz() {
   if (!temVoz || V.on || A.sending) return false;
   V.on = true; V.silencios = 0; V.money = A.money;
-  // no celular a fala precisa ser liberada por um toque
-  speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  // no celular o áudio e a fala precisam ser liberados por um toque
+  if (!SR) { V.audio = new AC(); V.audio.resume().catch(() => {}); }
+  if (sintese) { sintese.cancel(); sintese.speak(new SpeechSynthesisUtterance('')); }
   return true;
 }
 // sair da tela ou minimizar encerra o microfone

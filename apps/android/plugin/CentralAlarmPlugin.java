@@ -2,6 +2,8 @@ package io.github.gabriellimakuiawinski.central;
 
 import android.content.Intent;
 import android.provider.AlarmClock;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -9,14 +11,96 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Locale;
 
 /**
- * Plugin da Central: cria alarmes no app Relógio do Android (AlarmClock.ACTION_SET_ALARM).
+ * Plugin da Central: cria alarmes no app Relógio do Android (AlarmClock.ACTION_SET_ALARM)
+ * e lê em voz alta as respostas do assistente (speak/stop), porque o WebView não tem speechSynthesis.
  * Chamado pelo site como window.Capacitor.Plugins.CentralAlarm.setAlarm({ hour, minute, label, days, skipUi }).
  * days usa Calendar.SUNDAY = 1 ... SATURDAY = 7. O Android não permite a um app apagar alarmes do Relógio.
  */
 @CapacitorPlugin(name = "CentralAlarm")
 public class CentralAlarmPlugin extends Plugin {
+
+    private TextToSpeech tts;
+    private boolean vozPronta = false;
+    private PluginCall falando; // a chamada de speak que ainda está tocando
+    private int seq = 0;
+
+    @PluginMethod
+    public void speak(PluginCall call) {
+        String text = call.getString("text", "");
+        if (text == null || text.trim().isEmpty()) {
+            call.resolve();
+            return;
+        }
+        if (text.length() > 3900) text = text.substring(0, 3900);
+        final String fala = text;
+        getActivity().runOnUiThread(() -> {
+            terminar();
+            falando = call;
+            if (tts != null && vozPronta) {
+                dizer(fala);
+                return;
+            }
+            if (tts != null) tts.shutdown();
+            tts = new TextToSpeech(getContext(), status -> {
+                if (status != TextToSpeech.SUCCESS) {
+                    falhar();
+                    return;
+                }
+                vozPronta = true;
+                tts.setLanguage(new Locale("pt", "BR"));
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String id) {}
+
+                    @Override
+                    public void onDone(String id) {
+                        getActivity().runOnUiThread(() -> { if (id.equals(String.valueOf(seq))) terminar(); });
+                    }
+
+                    @Override
+                    public void onError(String id) {
+                        onDone(id);
+                    }
+                });
+                dizer(fala);
+            });
+        });
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (tts != null) tts.stop();
+            terminar();
+            call.resolve();
+        });
+    }
+
+    private void dizer(String text) {
+        HashMap<String, String> params = new HashMap<>();
+        params.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, String.valueOf(++seq));
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params) == TextToSpeech.ERROR) falhar();
+    }
+
+    private void terminar() {
+        if (falando != null) falando.resolve();
+        falando = null;
+    }
+
+    private void falhar() {
+        if (falando != null) falando.reject("Voz indisponível");
+        falando = null;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (tts != null) tts.shutdown();
+        tts = null;
+    }
 
     @PluginMethod
     public void setAlarm(PluginCall call) {
